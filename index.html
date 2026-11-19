@@ -1,0 +1,3832 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เครื่องมือคำนวณพื้นที่และวัดระยะเส้นจากแบบแปลนและโฉนด</title>
+  <style>
+    /* =========================================================================
+       ตัวแปรสี ฟอนต์ระบบ และสไตล์หลัก (Architectural / CAD Light Theme)
+       ========================================================================= */
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-header: #0f172a;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #0f766e;
+      --accent-hover: #0d9488;
+      --accent-soft: #f0fdfa;
+      --line-accent: #0284c7;
+      --line-soft: #f0f9ff;
+      --danger: #be123c;
+      --danger-bg: #fff1f2;
+      --danger-border: #fecdd3;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 10px 25px rgba(15, 23, 42, 0.14);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: system-ui, -apple-system, "Sarabun", "IBM Plex Sans Thai", "Noto Sans Thai", "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    /* =========================================================================
+       เลย์เอาต์ 3 ส่วนหลัก (100vh, overflow hidden)
+       ========================================================================= */
+    .app-shell {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ---------------- 1. แถบเครื่องมือด้านซ้าย ---------------- */
+    .sidebar-left {
+      width: 316px;
+      min-width: 280px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      z-index: 20;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .app-header {
+      padding: 14px 16px;
+      background: var(--bg-header);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .app-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.35);
+    }
+
+    .app-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .app-subtitle {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tool-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .tool-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tool-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-badge {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--bg-header);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-pill.amber {
+      background: var(--amber-bg);
+      color: var(--amber);
+    }
+
+    .status-pill.teal {
+      background: #ccfbf1;
+      color: #115e59;
+    }
+
+    .helper-text {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-top: 8px;
+    }
+
+    .file-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ปุ่มและฟอร์ม */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      user-select: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-dark {
+      background: #1e293b;
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-dark:hover:not(:disabled) {
+      background: #334155;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-emerald {
+      background: #059669;
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-emerald:hover:not(:disabled) {
+      background: #047857;
+    }
+
+    .btn-outline {
+      background: #ffffff;
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .btn-outline.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
+    }
+
+    .btn-outline.active-line {
+      background: var(--line-accent);
+      color: #ffffff;
+      border-color: var(--line-accent);
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: var(--danger-border);
+      font-size: 12px;
+      padding: 7px 10px;
+    }
+    .btn-danger-soft:hover:not(:disabled) {
+      background: #ffe4e6;
+    }
+
+    .btn-sm {
+      font-size: 12px;
+      padding: 7px 10px;
+    }
+
+    .btn-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-switcher-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-switcher-2col .btn {
+      flex-direction: column;
+      gap: 4px;
+      padding: 9px 6px;
+      font-size: 12px;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .subcontrols-panel.hidden {
+      display: none;
+    }
+
+    .stack-sm {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .field-group.unit-col {
+      flex: 0 0 112px;
+    }
+
+    .field-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .text-input:focus, .select-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+    }
+
+    .ratio-box {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .ratio-label {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .ratio-value {
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* สีและความโปร่งใส */
+    .style-target-banner {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 6px 9px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .color-picker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hex-text {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    input[type="color"] {
+      width: 34px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      padding: 2px;
+      cursor: pointer;
+    }
+
+    .preset-swatches {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .swatch-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.18);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.15);
+    }
+
+    .opacity-group.disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .range-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      margin-bottom: 4px;
+    }
+
+    .range-value {
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .range-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    /* ---------------- 2. พื้นที่ Canvas ตรงกลาง ---------------- */
+    .workspace-center {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background-color: #eef2f6;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.18) 1px, transparent 1px);
+      background-size: 24px 24px;
+      overflow: hidden;
+    }
+
+    .workspace-topbar {
+      height: 40px;
+      padding: 0 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .mode-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mode-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+    .mode-dot.scale { background: #d97706; }
+    .mode-dot.draw { background: #0f766e; }
+    .mode-dot.line { background: #0284c7; }
+    .mode-dot.pan { background: #475569; }
+    .mode-dot.ready { background: #475569; }
+
+    .mode-label-text {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .coords-info {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #mainCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Empty State Overlay */
+    .empty-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(241, 245, 249, 0.55);
+      z-index: 12;
+    }
+
+    .empty-overlay.hidden {
+      display: none;
+    }
+
+    .empty-card {
+      max-width: 420px;
+      width: 100%;
+      background: #ffffff;
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 32px 24px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-md);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    }
+
+    .empty-card:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-lg);
+      transform: translateY(-1px);
+    }
+
+    .empty-icon-box {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: #f1f5f9;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+    }
+
+    .empty-card:hover .empty-icon-box {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .empty-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .empty-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+
+    .empty-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: var(--radius-sm);
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .empty-card:hover .empty-cta {
+      background: var(--accent);
+    }
+
+    /* Drag & Drop Overlay */
+    .dropzone-overlay {
+      position: absolute;
+      inset: 14px;
+      border-radius: var(--radius-lg);
+      border: 3px dashed var(--accent);
+      background: rgba(240, 253, 250, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .dropzone-overlay.hidden {
+      display: none;
+    }
+
+    .dropzone-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: var(--accent);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* แถบควบคุมซูมลอยมุมขวาล่าง */
+    .zoom-controls-bar {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      z-index: 18;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .zoom-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .zoom-btn.icon-only {
+      width: 32px;
+      padding: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .zoom-btn:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .zoom-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .zoom-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .zoom-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-color);
+      margin: 0 2px;
+    }
+
+    .zoom-percent {
+      min-width: 50px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    /* ปุ่มหูจับเปิด/ปิดแผงด้านขวา */
+    .panel-toggle-handle {
+      position: absolute;
+      top: 52px;
+      right: 0;
+      z-index: 22;
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-right: none;
+      border-radius: 10px 0 0 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: -3px 2px 10px rgba(15, 23, 42, 0.08);
+      color: var(--text-primary);
+    }
+
+    .panel-toggle-handle:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .handle-badge {
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--bg-header);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ---------------- 3. แผงสรุปข้อมูลด้านขวา ---------------- */
+    .objects-panel {
+      width: 320px;
+      min-width: 280px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      z-index: 20;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      transition: width 0.2s ease, min-width 0.2s ease, opacity 0.2s ease;
+    }
+
+    .objects-panel.collapsed {
+      width: 0;
+      min-width: 0;
+      border-left: none;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .objects-panel-header {
+      height: 48px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .objects-tab-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .count-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: #f1f5f9;
+      color: var(--text-primary);
+    }
+
+    .icon-btn.danger:hover {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    /* กล่องสรุป 2 กล่องคู่กัน */
+    .summary-grid-2 {
+      margin: 12px 12px 8px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .summary-mini-card {
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .summary-mini-card.area-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    }
+
+    .summary-mini-card.line-card {
+      background: linear-gradient(135deg, #0c4a6e 0%, #0369a1 100%);
+    }
+
+    .summary-mini-label {
+      font-size: 11px;
+      color: #cbd5e1;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .summary-mini-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .summary-mini-number {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .summary-mini-unit {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #5eead4;
+    }
+
+    .summary-mini-card.line-card .summary-mini-unit {
+      color: #bae6fd;
+    }
+
+    .summary-mini-sub {
+      font-size: 10.5px;
+      color: #94a3b8;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .summary-mini-card.line-card .summary-mini-sub {
+      color: #e0f2fe;
+      opacity: 0.85;
+    }
+
+    /* แท็บกรอง 3 แท็บ */
+    .panel-filter-tabs {
+      margin: 0 12px 10px;
+      padding: 3px;
+      background: #f1f5f9;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .filter-tab-btn {
+      border: none;
+      background: transparent;
+      border-radius: 7px;
+      padding: 6px 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .filter-tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .filter-tab-btn.active {
+      background: #ffffff;
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-count {
+      font-size: 10.5px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .filter-tab-btn.active .tab-count {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .objects-list-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .objects-panel-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border-color);
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .list-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 4px 2px 2px;
+      margin-top: 4px;
+    }
+
+    .list-section-header:first-child {
+      margin-top: 0;
+    }
+
+    .objects-empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .object-card {
+      background: #ffffff;
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 10px 11px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .object-card:hover {
+      border-color: var(--border-strong);
+      background: #fafcff;
+    }
+
+    .object-card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 2px 8px rgba(15, 118, 110, 0.12);
+    }
+
+    .object-card.selected-line {
+      border-color: var(--line-accent);
+      background: var(--line-soft);
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.14);
+    }
+
+    .object-card.hidden-obj {
+      opacity: 0.56;
+    }
+
+    .object-card-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .object-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+    }
+
+    .object-name-input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .object-name-input:hover {
+      border-color: var(--border-color);
+      background: rgba(255, 255, 255, 0.8);
+    }
+
+    .object-name-input:focus {
+      border-color: var(--accent);
+      background: #ffffff;
+    }
+
+    .object-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .object-card-bottom {
+      margin-top: 6px;
+      padding-left: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .object-area-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .object-area-text.drawing {
+      color: var(--line-accent);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .object-area-text.waiting {
+      color: var(--amber);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .object-meta-tag {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .line-segments-detail {
+      margin-top: 4px;
+      padding-left: 22px;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    /* Toast & Modal */
+    .toast-container {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast-item {
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #ffffff;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: auto;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast-item.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast-item.info { background: #1e293b; }
+    .toast-item.success { background: #0f766e; }
+    .toast-item.warning { background: #b45309; }
+    .toast-item.error { background: #be123c; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border-color);
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .modal-actions .btn {
+      width: auto;
+      padding: 8px 16px;
+    }
+
+    .sr-only-input {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      .sidebar-left {
+        width: 270px;
+        min-width: 240px;
+      }
+      .objects-panel {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 300px;
+        box-shadow: -6px 0 20px rgba(15, 23, 42, 0.16);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- กล่องแจ้งเตือน Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modal ยืนยันการล้างข้อมูล -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-box">
+      <h3 id="confirmModalTitle" class="modal-title">ยืนยันการล้างข้อมูล</h3>
+      <p id="confirmModalDesc" class="modal-desc">คุณต้องการลบข้อมูลที่เลือกทั้งหมดใช่หรือไม่?</p>
+      <div class="modal-actions">
+        <button id="confirmCancelBtn" type="button" class="btn btn-outline">ยกเลิก</button>
+        <button id="confirmOkBtn" type="button" class="btn btn-danger-soft">ยืนยันการลบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input อัปโหลดไฟล์ภาพ (ซ่อนไว้) -->
+  <input
+    type="file"
+    id="imageUploadInput"
+    class="sr-only-input"
+    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+  />
+
+  <div class="app-shell">
+    <!-- ==================== 1. แถบเครื่องมือด้านซ้าย ==================== -->
+    <aside class="sidebar-left">
+      <header class="app-header">
+        <div class="app-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h1 class="app-title">คำนวณพื้นที่และวัดระยะ</h1>
+          <p class="app-subtitle">แบบแปลนอาคาร &amp; โฉนดที่ดิน</p>
+        </div>
+      </header>
+
+      <div class="sidebar-scroll">
+        <!-- ขั้นตอนที่ 1: อัปโหลดไฟล์ภาพ -->
+        <section class="tool-card">
+          <div class="tool-card-header">
+            <h2 class="tool-card-title">
+              <span class="step-badge">1</span>
+              อัปโหลดภาพแบบแปลน
+            </h2>
+          </div>
+
+          <button id="uploadBtn" type="button" class="btn btn-dark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span id="uploadBtnLabel">เลือกไฟล์ภาพ (.jpg, .png, .webp)</span>
+          </button>
+
+          <p id="fileNameDisplay" class="file-meta">ยังไม่ได้เลือกไฟล์ภาพ (หรือลากไฟล์มาวางได้)</p>
+        </section>
+
+        <!-- ขั้นตอนที่ 2: ตั้งสเกลอ้างอิง -->
+        <section class="tool-card">
+          <div class="tool-card-header">
+            <h2 class="tool-card-title">
+              <span class="step-badge">2</span>
+              ตั้งสเกลอ้างอิง
+            </h2>
+            <span id="scaleStatusBadge" class="status-pill amber">ยังไม่ตั้งสเกล</span>
+          </div>
+
+          <button id="modeScaleBtn" type="button" class="btn btn-outline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <polyline points="7 8 3 12 7 16"></polyline>
+              <polyline points="17 8 21 12 17 16"></polyline>
+            </svg>
+            โหมดตั้งสเกลอ้างอิง
+          </button>
+
+          <p id="scaleInstruction" class="helper-text">
+            คลิก 2 จุดบนภาพตามระยะที่ทราบค่าจริง แล้วกรอกตัวเลขด้านล่าง
+          </p>
+
+          <div class="stack-sm">
+            <div class="input-row">
+              <div class="field-group">
+                <label for="scaleDistanceInput" class="field-label">ระยะจริง</label>
+                <input
+                  type="number"
+                  id="scaleDistanceInput"
+                  class="text-input"
+                  step="any"
+                  min="0.0001"
+                  placeholder="เช่น 5 หรือ 400"
+                />
+              </div>
+              <div class="field-group unit-col">
+                <label for="scaleUnitSelect" class="field-label">หน่วย</label>
+                <select id="scaleUnitSelect" class="select-input">
+                  <option value="m">เมตร (m)</option>
+                  <option value="cm">เซนติเมตร (cm)</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="confirmScaleBtn" type="button" class="btn btn-primary" disabled>
+              ยืนยันการตั้งสเกล
+            </button>
+
+            <button id="clearScaleBtn" type="button" class="btn btn-danger-soft" disabled>
+              ล้างสเกลที่ตั้ง
+            </button>
+
+            <div class="ratio-box">
+              <span class="ratio-label">สเกลปัจจุบัน:</span>
+              <span id="scaleRatioText" class="ratio-value">-</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ขั้นตอนที่ 3: เครื่องมือวาดพื้นที่และวัดระยะเส้น -->
+        <section class="tool-card">
+          <div class="tool-card-header">
+            <h2 class="tool-card-title">
+              <span class="step-badge">3</span>
+              เครื่องมือวาดและวัด
+            </h2>
+            <span id="drawingStatusText" class="helper-text" style="margin-top:0;">0 พื้นที่ • 0 เส้น</span>
+          </div>
+
+          <div class="mode-switcher-2col">
+            <button id="modeDrawBtn" type="button" class="btn btn-outline">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7l7-3 9 4-4 12-10-2L4 7z"></path>
+              </svg>
+              <span>วาดพื้นที่<br />(Object)</span>
+            </button>
+            <button id="modeLineBtn" type="button" class="btn btn-outline">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 17 9 11 14 15 21 7"></polyline>
+                <circle cx="3" cy="17" r="2"></circle>
+                <circle cx="9" cy="11" r="2"></circle>
+                <circle cx="14" cy="15" r="2"></circle>
+                <circle cx="21" cy="7" r="2"></circle>
+              </svg>
+              <span>วัดระยะเส้น<br />(Line)</span>
+            </button>
+          </div>
+
+          <!-- ปุ่มควบคุมของโหมดวาดพื้นที่ -->
+          <div id="polygonSubControls" class="subcontrols-panel">
+            <p class="helper-text">
+              คลิกวางจุดต่อเนื่อง และคลิกจุดเริ่มต้นหรือกด "ปิดรูป" จากนั้นคลิกต่อเพื่อวาด Object ถัดไปได้ทันที
+            </p>
+            <div class="stack-sm">
+              <button id="newObjectBtn" type="button" class="btn btn-outline btn-sm" disabled>
+                + เพิ่ม Object ใหม่
+              </button>
+              <button id="closePolygonBtn" type="button" class="btn btn-primary btn-sm" disabled>
+                ปิดรูป (คำนวณพื้นที่)
+              </button>
+              <div class="btn-row-2">
+                <button id="undoPointBtn" type="button" class="btn btn-outline btn-sm" disabled>
+                  ย้อนกลับจุดล่าสุด
+                </button>
+                <button id="clearAllObjectsBtn" type="button" class="btn btn-danger-soft" disabled>
+                  ล้างพื้นที่ทั้งหมด
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ปุ่มควบคุมของโหมดวัดระยะเส้น -->
+          <div id="lineSubControls" class="subcontrols-panel hidden">
+            <p class="helper-text">
+              คลิกวางจุดต่อเนื่องเพื่อวัดระยะ ดับเบิลคลิกหรือกด Enter เพื่อจบเส้น (กด Esc เพื่อยกเลิก)
+            </p>
+            <div class="stack-sm">
+              <button id="finishLineBtn" type="button" class="btn btn-primary btn-sm" disabled>
+                จบและบันทึกเส้น (Enter)
+              </button>
+              <button id="newLineBtn" type="button" class="btn btn-outline btn-sm" disabled>
+                + เพิ่มเส้นใหม่
+              </button>
+              <div class="btn-row-2">
+                <button id="undoLinePointBtn" type="button" class="btn btn-outline btn-sm" disabled>
+                  ย้อนกลับจุดล่าสุด
+                </button>
+                <button id="clearAllLinesBtn" type="button" class="btn btn-danger-soft" disabled>
+                  ล้างเส้นทั้งหมด
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ขั้นตอนที่ 4: สีและความโปร่งใส -->
+        <section class="tool-card">
+          <div class="tool-card-header">
+            <h2 class="tool-card-title">
+              <span class="step-badge">4</span>
+              สีและความโปร่งใส
+            </h2>
+          </div>
+
+          <div class="style-target-banner">
+            <span id="styleTargetDot" class="object-swatch" style="background:#2563eb;"></span>
+            <span id="styleTargetName">ค่าเริ่มต้นสำหรับ Object ใหม่</span>
+          </div>
+
+          <div class="color-row">
+            <label for="fillColorInput" class="field-label">สีพื้น / สีเส้น</label>
+            <div class="color-picker-wrap">
+              <span id="fillColorHex" class="hex-text">#2563EB</span>
+              <input type="color" id="fillColorInput" value="#2563eb" />
+            </div>
+          </div>
+
+          <div id="presetSwatches" class="preset-swatches" aria-label="ชุดสีแนะนำ"></div>
+
+          <div id="opacityControlGroup" class="opacity-group">
+            <div class="range-header">
+              <label for="fillOpacityInput" class="field-label">ความทึบสีพื้น Object (Opacity)</label>
+              <span id="fillOpacityValue" class="range-value">35%</span>
+            </div>
+            <input type="range" id="fillOpacityInput" min="0" max="100" value="35" />
+            <div class="range-scale">
+              <span>0% (โปร่งใส)</span>
+              <span>100% (ทึบ)</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ขั้นตอนที่ 5: ส่งออกผลลัพธ์ -->
+        <section class="tool-card">
+          <div class="tool-card-header">
+            <h2 class="tool-card-title">
+              <span class="step-badge">5</span>
+              ส่งออกผลลัพธ์
+            </h2>
+          </div>
+
+          <button id="exportPngBtn" type="button" class="btn btn-emerald" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            ดาวน์โหลดรูปภาพสรุปผล (PNG)
+          </button>
+
+          <p class="helper-text">
+            รวมภาพแบบแปลน พื้นที่ (Objects) ระยะเส้น (Lines) และตารางสรุปผลด้านขวามือ
+          </p>
+        </section>
+      </div>
+    </aside>
+
+    <!-- ==================== 2. พื้นที่ Canvas ตรงกลาง ==================== -->
+    <main id="workspaceArea" class="workspace-center">
+      <div class="workspace-topbar">
+        <div class="mode-indicator">
+          <span id="activeModeDot" class="mode-dot"></span>
+          <span style="color: var(--text-muted); flex-shrink:0;">โหมด:</span>
+          <span id="activeModeLabel" class="mode-label-text">พร้อมใช้งาน (กรุณาอัปโหลดภาพ)</span>
+        </div>
+        <div id="canvasCoordsInfo" class="coords-info">-</div>
+      </div>
+
+      <div id="canvasContainer" class="canvas-container">
+        <canvas id="mainCanvas"></canvas>
+
+        <!-- การ์ดอัปโหลดตรงกลางเมื่อยังไม่มีภาพ -->
+        <div id="emptyStateOverlay" class="empty-overlay">
+          <button id="emptyUploadCard" type="button" class="empty-card">
+            <div class="empty-icon-box">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </div>
+            <h3 class="empty-title">อัปโหลดภาพแบบแปลนหรือโฉนด</h3>
+            <p class="empty-desc">
+              คลิกที่นี่เพื่อเลือกไฟล์ภาพ หรือลากไฟล์มาวางบนพื้นที่นี้ได้เลย<br />
+              รองรับไฟล์ .jpg, .png และ .webp
+            </p>
+            <span class="empty-cta">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              เลือกไฟล์ภาพจากเครื่อง
+            </span>
+          </button>
+        </div>
+
+        <!-- กรอบเน้นเมื่อลากไฟล์ภาพเข้ามาวาง -->
+        <div id="dropZoneOverlay" class="dropzone-overlay hidden">
+          <div class="dropzone-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <p style="font-size:15px; font-weight:600; color:#115e59;">ปล่อยไฟล์ภาพที่นี่เพื่อนำเข้าแบบแปลน</p>
+          <p style="font-size:12px; color:#0f766e; margin-top:4px;">รองรับไฟล์ .jpg, .png และ .webp</p>
+        </div>
+
+        <!-- ปุ่มหูจับสำหรับเปิด/ปิดแผงด้านขวา -->
+        <button
+          id="toggleObjectsPanelHandle"
+          type="button"
+          class="panel-toggle-handle"
+          title="เปิด/ปิดแผงสรุปพื้นที่และระยะเส้น"
+          aria-expanded="true"
+        >
+          <svg id="handleChevronIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+          <span id="handleCountBadge" class="handle-badge">0</span>
+        </button>
+
+        <!-- แถบควบคุมการซูมและเลื่อนภาพมุมขวาล่าง -->
+        <div class="zoom-controls-bar">
+          <button id="modePanBtn" type="button" class="zoom-btn" title="โหมดเลื่อนภาพ (Spacebar+ลาก หรือคลิกขวา/กลางลาก)" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"></path>
+              <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v6"></path>
+              <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"></path>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.5L3.3 16a2 2 0 0 1 3-2.6L8 15"></path>
+            </svg>
+            เลื่อนภาพ
+          </button>
+          <div class="zoom-divider"></div>
+          <button id="zoomOutBtn" type="button" class="zoom-btn icon-only" title="ซูมออก" disabled>−</button>
+          <span id="zoomPercentText" class="zoom-percent">100%</span>
+          <button id="zoomInBtn" type="button" class="zoom-btn icon-only" title="ซูมเข้า" disabled>+</button>
+          <div class="zoom-divider"></div>
+          <button id="zoomFitBtn" type="button" class="zoom-btn" title="ปรับขนาดให้พอดีจอ" disabled>พอดีจอ</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== 3. แผงสรุปข้อมูลด้านขวา ==================== -->
+    <aside id="objectsPanel" class="objects-panel" aria-label="สรุปพื้นที่และระยะเส้น">
+      <div class="objects-panel-header">
+        <div class="objects-tab-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+          <span>สรุปพื้นที่และระยะเส้น</span>
+          <span id="objectsCountBadge" class="count-badge">0</span>
+        </div>
+        <button id="collapseObjectsPanelBtn" type="button" class="icon-btn" title="ซ่อนแถบนี้">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="13 17 18 12 13 7"></polyline>
+            <polyline points="6 17 11 12 6 7"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <!-- กล่องสรุป 2 กล่องคู่กัน -->
+      <div class="summary-grid-2">
+        <div class="summary-mini-card area-card">
+          <div class="summary-mini-label">พื้นที่รวม (Objects)</div>
+          <div class="summary-mini-value-row">
+            <span id="totalAreaValue" class="summary-mini-number">0.00</span>
+            <span class="summary-mini-unit">ตร.ม.</span>
+          </div>
+          <p id="totalAreaSub" class="summary-mini-sub">ยังไม่มีพื้นที่</p>
+        </div>
+
+        <div class="summary-mini-card line-card">
+          <div class="summary-mini-label">ระยะเส้นรวม (Lines)</div>
+          <div class="summary-mini-value-row">
+            <span id="totalLineValue" class="summary-mini-number">0.00</span>
+            <span class="summary-mini-unit">ม.</span>
+          </div>
+          <p id="totalLineSub" class="summary-mini-sub">ยังไม่มีเส้นวัดระยะ</p>
+        </div>
+      </div>
+
+      <!-- แท็บกรอง 3 แท็บ -->
+      <div class="panel-filter-tabs" role="tablist" aria-label="กรองรายการสรุป">
+        <button id="tabAllBtn" type="button" class="filter-tab-btn active" role="tab" aria-selected="true">
+          <span>ทั้งหมด</span>
+          <span id="tabAllCount" class="tab-count">0</span>
+        </button>
+        <button id="tabObjectsBtn" type="button" class="filter-tab-btn" role="tab" aria-selected="false">
+          <span>พื้นที่</span>
+          <span id="tabObjectsCount" class="tab-count">0</span>
+        </button>
+        <button id="tabLinesBtn" type="button" class="filter-tab-btn" role="tab" aria-selected="false">
+          <span>ระยะเส้น</span>
+          <span id="tabLinesCount" class="tab-count">0</span>
+        </button>
+      </div>
+
+      <!-- รายการ Object และ Line -->
+      <div id="objectsListContainer" class="objects-list-wrap"></div>
+
+      <!-- ปุ่มดาวน์โหลดรูปภาพสรุปผลด้านล่างแผงขวา -->
+      <div class="objects-panel-footer">
+        <button id="exportPngPanelBtn" type="button" class="btn btn-emerald" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          ดาวน์โหลดรูปภาพ (PNG)
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------- ค่าคงที่และชุดสีแนะนำ --------------------
+      const COLOR_PALETTE = [
+        '#2563eb', '#059669', '#d97706', '#e11d48',
+        '#7c3aed', '#0891b2', '#ea580c', '#0d9488'
+      ];
+      const LINE_COLOR_PALETTE = [
+        '#e11d48', '#0284c7', '#d97706', '#7c3aed',
+        '#059669', '#ea580c', '#db2777', '#0f766e'
+      ];
+      const START_VERTEX_SNAP_RADIUS = 14;
+      const LINE_HIT_THRESHOLD = 10;
+
+      // -------------------- อ้างอิง DOM Elements --------------------
+      const toastContainer = document.getElementById('toastContainer');
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmModalTitle = document.getElementById('confirmModalTitle');
+      const confirmModalDesc = document.getElementById('confirmModalDesc');
+      const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+      const confirmOkBtn = document.getElementById('confirmOkBtn');
+
+      const imageUploadInput = document.getElementById('imageUploadInput');
+      const uploadBtn = document.getElementById('uploadBtn');
+      const uploadBtnLabel = document.getElementById('uploadBtnLabel');
+      const fileNameDisplay = document.getElementById('fileNameDisplay');
+
+      const scaleStatusBadge = document.getElementById('scaleStatusBadge');
+      const modeScaleBtn = document.getElementById('modeScaleBtn');
+      const scaleInstruction = document.getElementById('scaleInstruction');
+      const scaleDistanceInput = document.getElementById('scaleDistanceInput');
+      const scaleUnitSelect = document.getElementById('scaleUnitSelect');
+      const confirmScaleBtn = document.getElementById('confirmScaleBtn');
+      const clearScaleBtn = document.getElementById('clearScaleBtn');
+      const scaleRatioText = document.getElementById('scaleRatioText');
+
+      const modeDrawBtn = document.getElementById('modeDrawBtn');
+      const modeLineBtn = document.getElementById('modeLineBtn');
+      const drawingStatusText = document.getElementById('drawingStatusText');
+      const polygonSubControls = document.getElementById('polygonSubControls');
+      const lineSubControls = document.getElementById('lineSubControls');
+      const newObjectBtn = document.getElementById('newObjectBtn');
+      const closePolygonBtn = document.getElementById('closePolygonBtn');
+      const undoPointBtn = document.getElementById('undoPointBtn');
+      const clearAllObjectsBtn = document.getElementById('clearAllObjectsBtn');
+
+      const finishLineBtn = document.getElementById('finishLineBtn');
+      const newLineBtn = document.getElementById('newLineBtn');
+      const undoLinePointBtn = document.getElementById('undoLinePointBtn');
+      const clearAllLinesBtn = document.getElementById('clearAllLinesBtn');
+
+      const styleTargetDot = document.getElementById('styleTargetDot');
+      const styleTargetName = document.getElementById('styleTargetName');
+      const fillColorInput = document.getElementById('fillColorInput');
+      const fillColorHex = document.getElementById('fillColorHex');
+      const presetSwatches = document.getElementById('presetSwatches');
+      const opacityControlGroup = document.getElementById('opacityControlGroup');
+      const fillOpacityInput = document.getElementById('fillOpacityInput');
+      const fillOpacityValue = document.getElementById('fillOpacityValue');
+
+      const exportPngBtn = document.getElementById('exportPngBtn');
+      const exportPngPanelBtn = document.getElementById('exportPngPanelBtn');
+
+      const workspaceArea = document.getElementById('workspaceArea');
+      const activeModeDot = document.getElementById('activeModeDot');
+      const activeModeLabel = document.getElementById('activeModeLabel');
+      const canvasCoordsInfo = document.getElementById('canvasCoordsInfo');
+      const canvasContainer = document.getElementById('canvasContainer');
+      const canvas = document.getElementById('mainCanvas');
+      const ctx = canvas.getContext('2d');
+      const emptyStateOverlay = document.getElementById('emptyStateOverlay');
+      const emptyUploadCard = document.getElementById('emptyUploadCard');
+      const dropZoneOverlay = document.getElementById('dropZoneOverlay');
+
+      const modePanBtn = document.getElementById('modePanBtn');
+      const zoomOutBtn = document.getElementById('zoomOutBtn');
+      const zoomPercentText = document.getElementById('zoomPercentText');
+      const zoomInBtn = document.getElementById('zoomInBtn');
+      const zoomFitBtn = document.getElementById('zoomFitBtn');
+
+      const objectsPanel = document.getElementById('objectsPanel');
+      const toggleObjectsPanelHandle = document.getElementById('toggleObjectsPanelHandle');
+      const collapseObjectsPanelBtn = document.getElementById('collapseObjectsPanelBtn');
+      const handleChevronIcon = document.getElementById('handleChevronIcon');
+      const handleCountBadge = document.getElementById('handleCountBadge');
+      const objectsCountBadge = document.getElementById('objectsCountBadge');
+      const totalAreaValue = document.getElementById('totalAreaValue');
+      const totalAreaSub = document.getElementById('totalAreaSub');
+      const totalLineValue = document.getElementById('totalLineValue');
+      const totalLineSub = document.getElementById('totalLineSub');
+      const tabAllBtn = document.getElementById('tabAllBtn');
+      const tabObjectsBtn = document.getElementById('tabObjectsBtn');
+      const tabLinesBtn = document.getElementById('tabLinesBtn');
+      const tabAllCount = document.getElementById('tabAllCount');
+      const tabObjectsCount = document.getElementById('tabObjectsCount');
+      const tabLinesCount = document.getElementById('tabLinesCount');
+      const objectsListContainer = document.getElementById('objectsListContainer');
+
+      if (!canvas || !ctx || !canvasContainer || !imageUploadInput) return;
+
+      // -------------------- สถานะของแอปพลิเคชัน --------------------
+      const state = {
+        image: null,
+        imageName: '',
+        mode: 'idle', // 'idle' | 'scale' | 'draw' | 'line' | 'pan'
+
+        canvasCssWidth: 0,
+        canvasCssHeight: 0,
+        baseRect: { x: 0, y: 0, width: 0, height: 0, displayScale: 1 },
+        view: { zoom: 1, minZoom: 0.25, maxZoom: 10, offsetX: 0, offsetY: 0 },
+
+        isSpacePressed: false,
+        isPanning: false,
+        panDragged: false,
+        panStart: { clientX: 0, clientY: 0, offsetX: 0, offsetY: 0 },
+        pinchState: null,
+        dragDepth: 0,
+
+        scalePoints: [],
+        pixelsPerMeter: null,
+        lastScaleDistanceText: '',
+
+        objects: [],
+        nextObjectCounter: 1,
+        selectedObjectId: null,
+        drawingObjectId: null,
+
+        lines: [],
+        nextLineCounter: 1,
+        selectedLineId: null,
+        drawingLineId: null,
+
+        activeRightTab: 'all', // 'all' | 'objects' | 'lines'
+        pendingConfirmAction: null,
+
+        defaultColor: COLOR_PALETTE[0],
+        defaultLineColor: LINE_COLOR_PALETTE[0],
+        defaultOpacity: 0.35,
+
+        mouseCanvasPos: null,
+        mouseImagePos: null,
+        isHoveringStartVertex: false,
+        isObjectsPanelOpen: true
+      };
+
+      // -------------------- ฟังก์ชันช่วยพื้นฐาน --------------------
+      function showToast(message, type) {
+        const item = document.createElement('div');
+        item.className = 'toast-item ' + (type || 'info');
+        item.textContent = message;
+        toastContainer.appendChild(item);
+        requestAnimationFrame(() => item.classList.add('show'));
+        setTimeout(() => {
+          item.classList.remove('show');
+          setTimeout(() => {
+            if (item.parentNode) item.parentNode.removeChild(item);
+          }, 240);
+        }, 2800);
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = (hex || '#2563eb').replace('#', '');
+        const r = parseInt(clean.substring(0, 2), 16) || 0;
+        const g = parseInt(clean.substring(2, 4), 16) || 0;
+        const b = parseInt(clean.substring(4, 6), 16) || 0;
+        return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+      }
+
+      function getDistance(p1, p2) {
+        return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      }
+
+      function formatNumber(val) {
+        return val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function formatPixelDistance(px) {
+        return px.toFixed(1) + ' px';
+      }
+
+      function getObjectById(id) {
+        if (id === null || id === undefined) return null;
+        return state.objects.find((o) => o.id === id) || null;
+      }
+
+      function getActiveDrawingObject() {
+        const obj = getObjectById(state.drawingObjectId);
+        return obj && !obj.closed ? obj : null;
+      }
+
+      function getSelectedObject() {
+        return getObjectById(state.selectedObjectId);
+      }
+
+      function getLineById(id) {
+        if (id === null || id === undefined) return null;
+        return state.lines.find((l) => l.id === id) || null;
+      }
+
+      function getActiveDrawingLine() {
+        const line = getLineById(state.drawingLineId);
+        return line && !line.finished ? line : null;
+      }
+
+      function getSelectedLine() {
+        return getLineById(state.selectedLineId);
+      }
+
+      function selectObject(id) {
+        state.selectedObjectId = id;
+        state.selectedLineId = null;
+      }
+
+      function selectLine(id) {
+        state.selectedLineId = id;
+        state.selectedObjectId = null;
+      }
+
+      function openConfirmModal(title, desc, onConfirm) {
+        confirmModalTitle.textContent = title;
+        confirmModalDesc.textContent = desc;
+        state.pendingConfirmAction = onConfirm;
+        confirmModal.classList.remove('hidden');
+      }
+
+      // -------------------- คณิตศาสตร์เรขาคณิต --------------------
+      function calculatePolygonPixelArea(points) {
+        if (!points || points.length < 3) return 0;
+        let sum = 0;
+        for (let i = 0; i < points.length; i++) {
+          const j = (i + 1) % points.length;
+          sum += points[i].x * points[j].y - points[j].x * points[i].y;
+        }
+        return Math.abs(sum) / 2;
+      }
+
+      function calculateObjectAreaSqm(obj) {
+        if (!obj || !obj.closed || obj.points.length < 3) return null;
+        if (!state.pixelsPerMeter || state.pixelsPerMeter <= 0) return null;
+        return calculatePolygonPixelArea(obj.points) / (state.pixelsPerMeter * state.pixelsPerMeter);
+      }
+
+      function calculatePolygonCentroid(points) {
+        if (!points || points.length === 0) return { x: 0, y: 0 };
+        let signedArea = 0;
+        let cx = 0;
+        let cy = 0;
+        for (let i = 0; i < points.length; i++) {
+          const p0 = points[i];
+          const p1 = points[(i + 1) % points.length];
+          const cross = p0.x * p1.y - p1.x * p0.y;
+          signedArea += cross;
+          cx += (p0.x + p1.x) * cross;
+          cy += (p0.y + p1.y) * cross;
+        }
+        signedArea *= 0.5;
+        if (Math.abs(signedArea) < 1e-6) {
+          let sx = 0, sy = 0;
+          points.forEach((p) => { sx += p.x; sy += p.y; });
+          return { x: sx / points.length, y: sy / points.length };
+        }
+        return { x: cx / (6 * signedArea), y: cy / (6 * signedArea) };
+      }
+
+      function isPointInPolygon(pt, polygon) {
+        if (!polygon || polygon.length < 3) return false;
+        let inside = false;
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+          const xi = polygon[i].x, yi = polygon[i].y;
+          const xj = polygon[j].x, yj = polygon[j].y;
+          const intersect = ((yi > pt.y) !== (yj > pt.y)) &&
+            (pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-12) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function findObjectAtImagePoint(imgPt) {
+        for (let i = state.objects.length - 1; i >= 0; i--) {
+          const obj = state.objects[i];
+          if (obj.visible && obj.closed && isPointInPolygon(imgPt, obj.points)) return obj;
+        }
+        return null;
+      }
+
+      function getLineSegmentLengthsPx(points) {
+        const segs = [];
+        if (!points || points.length < 2) return segs;
+        for (let i = 0; i < points.length - 1; i++) {
+          segs.push(getDistance(points[i], points[i + 1]));
+        }
+        return segs;
+      }
+
+      function calculateLineTotalLengthM(line) {
+        if (!line || !line.points || line.points.length < 2) return null;
+        if (!state.pixelsPerMeter || state.pixelsPerMeter <= 0) return null;
+        const totalPx = getLineSegmentLengthsPx(line.points).reduce((a, b) => a + b, 0);
+        return totalPx / state.pixelsPerMeter;
+      }
+
+      function calculateLineSegmentsM(line) {
+        if (!line || !line.points || line.points.length < 2) return [];
+        if (!state.pixelsPerMeter || state.pixelsPerMeter <= 0) return [];
+        return getLineSegmentLengthsPx(line.points).map((px) => px / state.pixelsPerMeter);
+      }
+
+      function distancePointToSegment(p, a, b) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq < 1e-9) return getDistance(p, a);
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+        return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+      }
+
+      function findLineAtCanvasPoint(canvasPt) {
+        for (let i = state.lines.length - 1; i >= 0; i--) {
+          const line = state.lines[i];
+          if (!line.visible || !line.finished || line.points.length < 2) continue;
+          const cPts = line.points.map(imageToCanvasCoords);
+          for (let j = 0; j < cPts.length - 1; j++) {
+            if (distancePointToSegment(canvasPt, cPts[j], cPts[j + 1]) <= LINE_HIT_THRESHOLD) {
+              return line;
+            }
+          }
+        }
+        return null;
+      }
+
+      // -------------------- พิกัด การซูม และขนาด Canvas --------------------
+      function getEffectiveScale() {
+        return Math.max(1e-6, state.baseRect.displayScale * state.view.zoom);
+      }
+
+      function updateImageBaseRect(cssW, cssH) {
+        if (!state.image || cssW <= 0 || cssH <= 0) return false;
+        const imgW = state.image.naturalWidth;
+        const imgH = state.image.naturalHeight;
+        if (!imgW || !imgH) return false;
+
+        const pad = 24;
+        const availW = Math.max(10, cssW - pad * 2);
+        const availH = Math.max(10, cssH - pad * 2);
+        const displayScale = Math.min(availW / imgW, availH / imgH);
+        if (!Number.isFinite(displayScale) || displayScale <= 0) return false;
+
+        const drawW = imgW * displayScale;
+        const drawH = imgH * displayScale;
+        state.baseRect = {
+          x: (cssW - drawW) / 2,
+          y: (cssH - drawH) / 2,
+          width: drawW,
+          height: drawH,
+          displayScale: displayScale
+        };
+        return true;
+      }
+
+      function fitToView(shouldRender) {
+        if (!state.image || state.canvasCssWidth <= 0 || state.canvasCssHeight <= 0) return;
+        if (!updateImageBaseRect(state.canvasCssWidth, state.canvasCssHeight)) return;
+        state.view.zoom = 1;
+        state.view.offsetX = state.baseRect.x;
+        state.view.offsetY = state.baseRect.y;
+        updateZoomUI();
+        if (shouldRender !== false) render();
+      }
+
+      function resizeCanvas(shouldFit) {
+        const rect = canvasContainer.getBoundingClientRect();
+        const width = Math.floor(rect.width);
+        const height = Math.floor(rect.height);
+        if (width <= 0 || height <= 0) return false;
+
+        const hadValid = state.canvasCssWidth > 0 && state.canvasCssHeight > 0;
+        const prevCenterImg = (state.image && hadValid && state.baseRect.displayScale > 0)
+          ? canvasToImageCoords({ x: state.canvasCssWidth / 2, y: state.canvasCssHeight / 2 })
+          : null;
+
+        const dpr = window.devicePixelRatio || 1;
+        state.canvasCssWidth = width;
+        state.canvasCssHeight = height;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (state.image) {
+          updateImageBaseRect(width, height);
+          if (shouldFit || !prevCenterImg) {
+            fitToView(false);
+          } else {
+            const effScale = getEffectiveScale();
+            state.view.offsetX = width / 2 - prevCenterImg.x * effScale;
+            state.view.offsetY = height / 2 - prevCenterImg.y * effScale;
+          }
+        }
+        render();
+        return true;
+      }
+
+      function zoomAtPoint(targetZoom, anchorCanvasPt) {
+        if (!state.image || !Number.isFinite(targetZoom)) return;
+        const clamped = Math.min(state.view.maxZoom, Math.max(state.view.minZoom, targetZoom));
+        if (Math.abs(clamped - state.view.zoom) < 1e-6) return;
+
+        const imgPtBefore = canvasToImageCoords(anchorCanvasPt);
+        state.view.zoom = clamped;
+        const newEffScale = getEffectiveScale();
+        state.view.offsetX = anchorCanvasPt.x - imgPtBefore.x * newEffScale;
+        state.view.offsetY = anchorCanvasPt.y - imgPtBefore.y * newEffScale;
+
+        updateZoomUI();
+        render();
+      }
+
+      function updateZoomUI() {
+        zoomPercentText.textContent = Math.round(state.view.zoom * 100) + '%';
+      }
+
+      function getCanvasPointFromEvent(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      function canvasToImageCoords(canvasPt) {
+        const effScale = getEffectiveScale();
+        return {
+          x: (canvasPt.x - state.view.offsetX) / effScale,
+          y: (canvasPt.y - state.view.offsetY) / effScale
+        };
+      }
+
+      function imageToCanvasCoords(imgPt) {
+        const effScale = getEffectiveScale();
+        return {
+          x: state.view.offsetX + imgPt.x * effScale,
+          y: state.view.offsetY + imgPt.y * effScale
+        };
+      }
+
+      function isPointInsideImage(canvasPt) {
+        if (!state.image) return false;
+        const imgPt = canvasToImageCoords(canvasPt);
+        return imgPt.x >= 0 && imgPt.x <= state.image.naturalWidth &&
+               imgPt.y >= 0 && imgPt.y <= state.image.naturalHeight;
+      }
+
+      function updateCanvasCursor() {
+        if (!state.image) { canvas.style.cursor = 'default'; return; }
+        if (state.isPanning) { canvas.style.cursor = 'grabbing'; return; }
+        if (state.mode === 'pan' || state.isSpacePressed) { canvas.style.cursor = 'grab'; return; }
+        if (state.mode === 'scale' || state.mode === 'line') { canvas.style.cursor = 'crosshair'; return; }
+        if (state.mode === 'draw') { canvas.style.cursor = state.isHoveringStartVertex ? 'pointer' : 'crosshair'; return; }
+        canvas.style.cursor = 'default';
+      }
+
+      // -------------------- จัดการ Objects และ Lines --------------------
+      function createNewObject() {
+        const num = state.nextObjectCounter++;
+        const obj = {
+          id: Date.now() + num,
+          name: 'Object ' + num,
+          points: [],
+          closed: false,
+          color: COLOR_PALETTE[(num - 1) % COLOR_PALETTE.length],
+          opacity: state.defaultOpacity,
+          visible: true
+        };
+        state.objects.push(obj);
+        state.drawingObjectId = obj.id;
+        selectObject(obj.id);
+        return obj;
+      }
+
+      function closeCurrentDrawingObject() {
+        const activeObj = getActiveDrawingObject();
+        if (!activeObj || activeObj.points.length < 3) return false;
+        activeObj.closed = true;
+        state.drawingObjectId = null;
+        selectObject(activeObj.id);
+        state.isHoveringStartVertex = false;
+        updateUI();
+        render();
+
+        const area = calculateObjectAreaSqm(activeObj);
+        showToast(
+          area !== null
+            ? 'ปิดรูป ' + activeObj.name + ' สำเร็จ (' + formatNumber(area) + ' ตร.ม.)'
+            : 'ปิดรูป ' + activeObj.name + ' สำเร็จ — กรุณาตั้งสเกลเพื่อคำนวณพื้นที่',
+          area !== null ? 'success' : 'info'
+        );
+        return true;
+      }
+
+      function deleteObjectById(id) {
+        const idx = state.objects.findIndex((o) => o.id === id);
+        if (idx === -1) return;
+        const removed = state.objects.splice(idx, 1)[0];
+        if (state.drawingObjectId === id) state.drawingObjectId = null;
+        if (state.selectedObjectId === id) {
+          const fb = state.objects[Math.min(idx, state.objects.length - 1)] || null;
+          state.selectedObjectId = fb ? fb.id : null;
+        }
+        state.isHoveringStartVertex = false;
+        updateUI();
+        render();
+        showToast('ลบ ' + removed.name + ' เรียบร้อยแล้ว', 'info');
+      }
+
+      function clearAllObjects() {
+        state.objects = [];
+        state.nextObjectCounter = 1;
+        state.selectedObjectId = null;
+        state.drawingObjectId = null;
+        state.isHoveringStartVertex = false;
+        updateUI();
+        render();
+        showToast('ล้างพื้นที่ (Objects) ทั้งหมดแล้ว', 'info');
+      }
+
+      function createNewLine() {
+        const num = state.nextLineCounter++;
+        const line = {
+          id: Date.now() + num + 100000,
+          name: 'Line ' + num,
+          points: [],
+          finished: false,
+          color: LINE_COLOR_PALETTE[(num - 1) % LINE_COLOR_PALETTE.length],
+          visible: true
+        };
+        state.lines.push(line);
+        state.drawingLineId = line.id;
+        selectLine(line.id);
+        return line;
+      }
+
+      function finishCurrentDrawingLine() {
+        const activeLine = getActiveDrawingLine();
+        if (!activeLine || activeLine.points.length < 2) return false;
+        activeLine.finished = true;
+        state.drawingLineId = null;
+        selectLine(activeLine.id);
+        updateUI();
+        render();
+
+        const totalM = calculateLineTotalLengthM(activeLine);
+        showToast(
+          totalM !== null
+            ? 'บันทึก ' + activeLine.name + ' สำเร็จ (' + formatNumber(totalM) + ' ม.)'
+            : 'บันทึก ' + activeLine.name + ' สำเร็จ — กรุณาตั้งสเกลเพื่อแสดงหน่วยเมตร',
+          totalM !== null ? 'success' : 'info'
+        );
+        return true;
+      }
+
+      function cancelCurrentDrawingLine() {
+        const activeLine = getActiveDrawingLine();
+        if (!activeLine) return false;
+        const idx = state.lines.findIndex((l) => l.id === activeLine.id);
+        if (idx !== -1) state.lines.splice(idx, 1);
+        state.drawingLineId = null;
+        if (state.selectedLineId === activeLine.id) {
+          const fb = state.lines[state.lines.length - 1] || null;
+          state.selectedLineId = fb ? fb.id : null;
+        }
+        updateUI();
+        render();
+        showToast('ยกเลิกเส้นที่กำลังลากแล้ว', 'info');
+        return true;
+      }
+
+      function deleteLineById(id) {
+        const idx = state.lines.findIndex((l) => l.id === id);
+        if (idx === -1) return;
+        const removed = state.lines.splice(idx, 1)[0];
+        if (state.drawingLineId === id) state.drawingLineId = null;
+        if (state.selectedLineId === id) {
+          const fb = state.lines[Math.min(idx, state.lines.length - 1)] || null;
+          state.selectedLineId = fb ? fb.id : null;
+        }
+        updateUI();
+        render();
+        showToast('ลบ ' + removed.name + ' เรียบร้อยแล้ว', 'info');
+      }
+
+      function clearAllLines() {
+        state.lines = [];
+        state.nextLineCounter = 1;
+        state.selectedLineId = null;
+        state.drawingLineId = null;
+        updateUI();
+        render();
+        showToast('ล้างเส้นวัดระยะทั้งหมดแล้ว', 'info');
+      }
+
+      // -------------------- อัปโหลดไฟล์ภาพ --------------------
+      function isSupportedImageFile(file) {
+        if (!file) return false;
+        const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+        if (file.type && allowed.includes(file.type.toLowerCase())) return true;
+        return /\.(jpe?g|png|webp)$/i.test(file.name || '');
+      }
+
+      function handleImageFile(file) {
+        if (!file) return;
+        if (!isSupportedImageFile(file)) {
+          showToast('รองรับเฉพาะไฟล์ภาพ .jpg, .png และ .webp เท่านั้น', 'error');
+          return;
+        }
+
+        fileNameDisplay.textContent = 'กำลังโหลด: ' + file.name + '...';
+        const reader = new FileReader();
+        reader.onerror = function () {
+          fileNameDisplay.textContent = 'ไม่สามารถอ่านไฟล์ภาพได้ กรุณาลองใหม่';
+          showToast('เกิดข้อผิดพลาดในการอ่านไฟล์ภาพ', 'error');
+        };
+
+        reader.onload = function (event) {
+          const dataUrl = event.target && event.target.result;
+          if (!dataUrl || typeof dataUrl !== 'string') return;
+
+          const img = new Image();
+          img.onerror = function () {
+            fileNameDisplay.textContent = 'ไฟล์ภาพเสียหายหรือไม่รองรับ';
+            showToast('ไม่สามารถเปิดไฟล์ภาพนี้ได้', 'error');
+          };
+          img.onload = function () {
+            if (!img.naturalWidth || !img.naturalHeight) return;
+            state.image = img;
+            state.imageName = file.name;
+            state.scalePoints = [];
+            state.pixelsPerMeter = null;
+            state.lastScaleDistanceText = '';
+            state.objects = [];
+            state.nextObjectCounter = 1;
+            state.selectedObjectId = null;
+            state.drawingObjectId = null;
+            state.lines = [];
+            state.nextLineCounter = 1;
+            state.selectedLineId = null;
+            state.drawingLineId = null;
+            state.isHoveringStartVertex = false;
+            state.mode = 'scale';
+
+            uploadBtnLabel.textContent = 'เปลี่ยนภาพแบบแปลนใหม่';
+            fileNameDisplay.textContent = file.name + ' (' + img.naturalWidth + ' × ' + img.naturalHeight + ' px)';
+            scaleDistanceInput.value = '';
+            emptyStateOverlay.classList.add('hidden');
+
+            requestAnimationFrame(() => {
+              resizeCanvas(true);
+              fitToView(false);
+              render();
+              updateUI();
+            });
+            showToast('นำเข้าภาพสำเร็จ คลิก 2 จุดเพื่อตั้งสเกล หรือซูมด้วยลูกกลิ้งเมาส์', 'success');
+          };
+          img.src = dataUrl;
+        };
+
+        reader.readAsDataURL(file);
+      }
+
+      // -------------------- อัปเดต UI และแผงสรุปด้านขวา --------------------
+      function syncStyleControls() {
+        const selObj = getSelectedObject();
+        const selLine = getSelectedLine();
+
+        if (selLine) {
+          styleTargetDot.style.backgroundColor = selLine.color;
+          styleTargetName.textContent = 'กำลังปรับสีเส้น: ' + (selLine.name || 'Line');
+          fillColorInput.value = selLine.color;
+          fillColorHex.textContent = selLine.color.toUpperCase();
+          opacityControlGroup.classList.add('disabled');
+        } else if (selObj) {
+          const pct = Math.round(selObj.opacity * 100);
+          styleTargetDot.style.backgroundColor = selObj.color;
+          styleTargetName.textContent = 'กำลังปรับแต่ง: ' + (selObj.name || 'Object');
+          fillColorInput.value = selObj.color;
+          fillColorHex.textContent = selObj.color.toUpperCase();
+          fillOpacityInput.value = String(pct);
+          fillOpacityValue.textContent = pct + '%';
+          opacityControlGroup.classList.remove('disabled');
+        } else {
+          const isLine = state.mode === 'line';
+          const color = isLine ? state.defaultLineColor : state.defaultColor;
+          const pct = Math.round(state.defaultOpacity * 100);
+          styleTargetDot.style.backgroundColor = color;
+          styleTargetName.textContent = isLine ? 'ค่าเริ่มต้นสำหรับเส้นใหม่ (Line)' : 'ค่าเริ่มต้นสำหรับ Object ใหม่';
+          fillColorInput.value = color;
+          fillColorHex.textContent = color.toUpperCase();
+          fillOpacityInput.value = String(pct);
+          fillOpacityValue.textContent = pct + '%';
+          opacityControlGroup.classList.toggle('disabled', isLine);
+        }
+      }
+
+      function renderObjectsListPanel() {
+        const objCount = state.objects.length;
+        const lineCount = state.lines.length;
+        const totalItems = objCount + lineCount;
+
+        objectsCountBadge.textContent = String(totalItems);
+        handleCountBadge.textContent = String(totalItems);
+        tabAllCount.textContent = String(totalItems);
+        tabObjectsCount.textContent = String(objCount);
+        tabLinesCount.textContent = String(lineCount);
+
+        tabAllBtn.classList.toggle('active', state.activeRightTab === 'all');
+        tabObjectsBtn.classList.toggle('active', state.activeRightTab === 'objects');
+        tabLinesBtn.classList.toggle('active', state.activeRightTab === 'lines');
+
+        // สรุปพื้นที่รวม
+        let totalSqm = 0, closedVisible = 0, missingScaleObj = false;
+        state.objects.forEach((obj) => {
+          if (obj.visible && obj.closed && obj.points.length >= 3) {
+            closedVisible++;
+            const a = calculateObjectAreaSqm(obj);
+            if (a !== null) totalSqm += a;
+            else missingScaleObj = true;
+          }
+        });
+
+        if (closedVisible === 0) {
+          totalAreaValue.textContent = '0.00';
+          totalAreaSub.textContent = objCount === 0 ? 'ยังไม่มีพื้นที่' : 'ไม่มีพื้นที่ที่แสดงอยู่';
+        } else if (missingScaleObj || !state.pixelsPerMeter) {
+          totalAreaValue.textContent = '0.00';
+          totalAreaSub.textContent = 'กรุณาตั้งสเกลก่อน';
+        } else {
+          totalAreaValue.textContent = formatNumber(totalSqm);
+          totalAreaSub.textContent = 'จาก ' + closedVisible + ' Object';
+        }
+
+        // สรุประยะเส้นรวม
+        let totalMeters = 0, finishedVisible = 0, missingScaleLine = false;
+        state.lines.forEach((line) => {
+          if (line.visible && line.finished && line.points.length >= 2) {
+            finishedVisible++;
+            const m = calculateLineTotalLengthM(line);
+            if (m !== null) totalMeters += m;
+            else missingScaleLine = true;
+          }
+        });
+
+        if (finishedVisible === 0) {
+          totalLineValue.textContent = '0.00';
+          totalLineSub.textContent = lineCount === 0 ? 'ยังไม่มีเส้นวัดระยะ' : 'ไม่มีเส้นที่แสดงอยู่';
+        } else if (missingScaleLine || !state.pixelsPerMeter) {
+          totalLineValue.textContent = '0.00';
+          totalLineSub.textContent = 'กรุณาตั้งสเกลก่อน';
+        } else {
+          totalLineValue.textContent = formatNumber(totalMeters);
+          totalLineSub.textContent = 'จาก ' + finishedVisible + ' เส้น';
+        }
+
+        // แสดงรายการตามแท็บกรอง
+        objectsListContainer.innerHTML = '';
+        const showObjs = state.activeRightTab === 'all' || state.activeRightTab === 'objects';
+        const showLines = state.activeRightTab === 'all' || state.activeRightTab === 'lines';
+
+        const hasVisible = (showObjs && objCount > 0) || (showLines && lineCount > 0);
+        if (!hasVisible) {
+          const empty = document.createElement('div');
+          empty.className = 'objects-empty-state';
+          empty.innerHTML = 'ยังไม่มีรายการในหมวดนี้<br />เลือกโหมด <strong>วาดพื้นที่</strong> หรือ <strong>วัดระยะเส้น</strong> ทางซ้ายมือเพื่อเริ่มต้น';
+          objectsListContainer.appendChild(empty);
+          return;
+        }
+
+        if (showObjs && objCount > 0) {
+          const hdr = document.createElement('div');
+          hdr.className = 'list-section-header';
+          hdr.innerHTML = '<span>รายการพื้นที่ (Objects)</span><span>' + objCount + '</span>';
+          objectsListContainer.appendChild(hdr);
+          state.objects.forEach((obj) => objectsListContainer.appendChild(createObjectCardElement(obj)));
+        }
+
+        if (showLines && lineCount > 0) {
+          const hdr = document.createElement('div');
+          hdr.className = 'list-section-header';
+          hdr.innerHTML = '<span>รายการวัดระยะ (Lines)</span><span>' + lineCount + '</span>';
+          objectsListContainer.appendChild(hdr);
+          state.lines.forEach((line) => objectsListContainer.appendChild(createLineCardElement(line)));
+        }
+      }
+
+      function createEyeSvg(visible) {
+        return visible
+          ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>'
+          : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+      }
+
+      function createTrashSvg() {
+        return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
+      }
+
+      function createObjectCardElement(obj) {
+        const card = document.createElement('div');
+        card.className = 'object-card' + (obj.id === state.selectedObjectId ? ' selected' : '') + (!obj.visible ? ' hidden-obj' : '');
+        card.dataset.objectId = String(obj.id);
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          selectObject(obj.id);
+          syncStyleControls();
+          updateObjectCardSelections();
+          render();
+        });
+
+        const topRow = document.createElement('div');
+        topRow.className = 'object-card-top';
+
+        const swatch = document.createElement('span');
+        swatch.className = 'object-swatch';
+        swatch.style.backgroundColor = obj.color;
+        swatch.dataset.swatchId = 'obj-' + obj.id;
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'object-name-input';
+        nameInput.value = obj.name;
+        nameInput.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectObject(obj.id);
+          syncStyleControls();
+          updateObjectCardSelections();
+          render();
+        });
+        nameInput.addEventListener('input', (e) => {
+          obj.name = e.target.value;
+          if (state.selectedObjectId === obj.id) styleTargetName.textContent = 'กำลังปรับแต่ง: ' + (obj.name || 'Object');
+          render();
+        });
+        nameInput.addEventListener('blur', (e) => {
+          if (!e.target.value.trim()) { obj.name = 'Object'; e.target.value = obj.name; render(); }
+        });
+        nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
+
+        const actions = document.createElement('div');
+        actions.className = 'object-actions';
+
+        const visBtn = document.createElement('button');
+        visBtn.type = 'button';
+        visBtn.className = 'icon-btn';
+        visBtn.title = obj.visible ? 'ซ่อน Object นี้' : 'แสดง Object นี้';
+        visBtn.innerHTML = createEyeSvg(obj.visible);
+        visBtn.addEventListener('click', (e) => { e.stopPropagation(); obj.visible = !obj.visible; updateUI(); render(); });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'icon-btn danger';
+        delBtn.title = 'ลบ Object นี้';
+        delBtn.innerHTML = createTrashSvg();
+        delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteObjectById(obj.id); });
+
+        actions.append(visBtn, delBtn);
+        topRow.append(swatch, nameInput, actions);
+
+        const bottomRow = document.createElement('div');
+        bottomRow.className = 'object-card-bottom';
+
+        const areaSpan = document.createElement('span');
+        if (!obj.closed) {
+          areaSpan.className = 'object-area-text drawing';
+          areaSpan.textContent = 'กำลังวาด...';
+        } else {
+          const area = calculateObjectAreaSqm(obj);
+          areaSpan.className = area !== null ? 'object-area-text' : 'object-area-text waiting';
+          areaSpan.textContent = area !== null ? formatNumber(area) + ' ตร.ม.' : 'กรุณาตั้งสเกลก่อน';
+        }
+
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'object-meta-tag';
+        metaSpan.textContent = obj.points.length + ' จุด';
+
+        bottomRow.append(areaSpan, metaSpan);
+        card.append(topRow, bottomRow);
+        return card;
+      }
+
+      function createLineCardElement(line) {
+        const card = document.createElement('div');
+        card.className = 'object-card' + (line.id === state.selectedLineId ? ' selected-line' : '') + (!line.visible ? ' hidden-obj' : '');
+        card.dataset.lineId = String(line.id);
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          selectLine(line.id);
+          syncStyleControls();
+          updateObjectCardSelections();
+          render();
+        });
+
+        const topRow = document.createElement('div');
+        topRow.className = 'object-card-top';
+
+        const swatch = document.createElement('span');
+        swatch.className = 'object-swatch';
+        swatch.style.backgroundColor = line.color;
+        swatch.style.borderRadius = '999px';
+        swatch.dataset.swatchId = 'line-' + line.id;
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'object-name-input';
+        nameInput.value = line.name;
+        nameInput.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectLine(line.id);
+          syncStyleControls();
+          updateObjectCardSelections();
+          render();
+        });
+        nameInput.addEventListener('input', (e) => {
+          line.name = e.target.value;
+          if (state.selectedLineId === line.id) styleTargetName.textContent = 'กำลังปรับสีเส้น: ' + (line.name || 'Line');
+          render();
+        });
+        nameInput.addEventListener('blur', (e) => {
+          if (!e.target.value.trim()) { line.name = 'Line'; e.target.value = line.name; render(); }
+        });
+        nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
+
+        const actions = document.createElement('div');
+        actions.className = 'object-actions';
+
+        const visBtn = document.createElement('button');
+        visBtn.type = 'button';
+        visBtn.className = 'icon-btn';
+        visBtn.title = line.visible ? 'ซ่อนเส้นนี้' : 'แสดงเส้นนี้';
+        visBtn.innerHTML = createEyeSvg(line.visible);
+        visBtn.addEventListener('click', (e) => { e.stopPropagation(); line.visible = !line.visible; updateUI(); render(); });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'icon-btn danger';
+        delBtn.title = 'ลบเส้นนี้';
+        delBtn.innerHTML = createTrashSvg();
+        delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteLineById(line.id); });
+
+        actions.append(visBtn, delBtn);
+        topRow.append(swatch, nameInput, actions);
+
+        const bottomRow = document.createElement('div');
+        bottomRow.className = 'object-card-bottom';
+
+        const segCount = Math.max(0, line.points.length - 1);
+        const lenSpan = document.createElement('span');
+        if (!line.finished) {
+          lenSpan.className = 'object-area-text drawing';
+          const liveM = calculateLineTotalLengthM(line);
+          lenSpan.textContent = liveM !== null ? 'กำลังลาก (' + formatNumber(liveM) + ' ม.)' : 'กำลังลาก...';
+        } else {
+          const totalM = calculateLineTotalLengthM(line);
+          lenSpan.className = totalM !== null ? 'object-area-text' : 'object-area-text waiting';
+          lenSpan.textContent = totalM !== null ? formatNumber(totalM) + ' ม.' : 'กรุณาตั้งสเกลก่อน';
+        }
+
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'object-meta-tag';
+        metaSpan.textContent = segCount + ' ช่วง';
+
+        bottomRow.append(lenSpan, metaSpan);
+        card.append(topRow, bottomRow);
+
+        if (segCount > 0) {
+          const detailDiv = document.createElement('div');
+          detailDiv.className = 'line-segments-detail';
+          const segsM = calculateLineSegmentsM(line);
+          detailDiv.textContent = segsM.length > 0
+            ? segCount + ' ช่วง: ' + segsM.map((v) => formatNumber(v)).join(' + ') + ' ม.'
+            : segCount + ' ช่วง (รอตั้งสเกลเพื่อแสดงหน่วยเมตร)';
+          card.appendChild(detailDiv);
+        }
+
+        return card;
+      }
+
+      function updateObjectCardSelections() {
+        objectsListContainer.querySelectorAll('.object-card').forEach((card) => {
+          if (card.dataset.objectId) card.classList.toggle('selected', Number(card.dataset.objectId) === state.selectedObjectId);
+          if (card.dataset.lineId) card.classList.toggle('selected-line', Number(card.dataset.lineId) === state.selectedLineId);
+        });
+      }
+
+      function updateUI() {
+        const hasImage = Boolean(state.image);
+        const activeObj = getActiveDrawingObject();
+        const selectedObj = getSelectedObject();
+        const activeLine = getActiveDrawingLine();
+        const selectedLine = getSelectedLine();
+
+        modeScaleBtn.classList.toggle('active', state.mode === 'scale');
+        modeDrawBtn.classList.toggle('active', state.mode === 'draw');
+        modeLineBtn.classList.toggle('active-line', state.mode === 'line');
+        modePanBtn.classList.toggle('active', state.mode === 'pan');
+
+        const isLineMode = state.mode === 'line';
+        polygonSubControls.classList.toggle('hidden', isLineMode);
+        lineSubControls.classList.toggle('hidden', !isLineMode);
+
+        activeModeDot.className = 'mode-dot';
+        if (state.mode === 'scale') {
+          activeModeDot.classList.add('scale');
+          activeModeLabel.textContent = 'ตั้งสเกลอ้างอิง (คลิก 2 จุดบนภาพ)';
+        } else if (state.mode === 'draw') {
+          activeModeDot.classList.add('draw');
+          activeModeLabel.textContent = activeObj
+            ? 'กำลังวาด ' + activeObj.name + ' (' + activeObj.points.length + ' จุด)'
+            : 'วาดพื้นที่ 2D (คลิกบนภาพเพื่อเริ่ม Object ถัดไป)';
+        } else if (state.mode === 'line') {
+          activeModeDot.classList.add('line');
+          activeModeLabel.textContent = activeLine
+            ? 'กำลังวัดระยะ ' + activeLine.name + ' (' + activeLine.points.length + ' จุด — Enter หรือดับเบิลคลิกเพื่อจบ)'
+            : 'วัดระยะเส้น (คลิกจุดเริ่มต้นบนภาพเพื่อเริ่ม Line ถัดไป)';
+        } else if (state.mode === 'pan') {
+          activeModeDot.classList.add('pan');
+          activeModeLabel.textContent = 'เลื่อนภาพ / เลือกวัตถุ (ลากเพื่อเลื่อน, คลิกเลือกพื้นที่หรือเส้น)';
+        } else {
+          if (hasImage) activeModeDot.classList.add('ready');
+          activeModeLabel.textContent = hasImage ? 'พร้อมใช้งาน' : 'พร้อมใช้งาน (กรุณาอัปโหลดภาพ)';
+        }
+
+        updateCanvasCursor();
+
+        modePanBtn.disabled = !hasImage;
+        zoomOutBtn.disabled = !hasImage;
+        zoomInBtn.disabled = !hasImage;
+        zoomFitBtn.disabled = !hasImage;
+        exportPngBtn.disabled = !hasImage;
+        exportPngPanelBtn.disabled = !hasImage;
+        emptyStateOverlay.classList.toggle('hidden', hasImage);
+        updateZoomUI();
+
+        confirmScaleBtn.disabled = !(hasImage && state.scalePoints.length === 2);
+        clearScaleBtn.disabled = !(state.scalePoints.length > 0 || state.pixelsPerMeter !== null);
+
+        if (state.pixelsPerMeter) {
+          scaleStatusBadge.textContent = 'ตั้งสเกลแล้ว';
+          scaleStatusBadge.className = 'status-pill teal';
+          scaleRatioText.textContent = '1 ม. = ' + state.pixelsPerMeter.toFixed(2) + ' px';
+        } else {
+          scaleStatusBadge.textContent = 'ยังไม่ตั้งสเกล';
+          scaleStatusBadge.className = 'status-pill amber';
+          scaleRatioText.textContent = '-';
+        }
+
+        if (state.scalePoints.length === 0) {
+          scaleInstruction.textContent = 'คลิก 2 จุดบนภาพตามระยะที่ทราบค่าจริง แล้วกรอกตัวเลขด้านล่าง';
+        } else if (state.scalePoints.length === 1) {
+          scaleInstruction.textContent = 'วางจุดแรกแล้ว กรุณาคลิกจุดสิ้นสุดของเส้นอ้างอิง';
+        } else {
+          const pxDist = getDistance(state.scalePoints[0], state.scalePoints[1]);
+          scaleInstruction.textContent = 'ระยะบนภาพ ' + pxDist.toFixed(1) + ' px — กรอกระยะจริงแล้วกด "ยืนยันการตั้งสเกล"';
+        }
+
+        drawingStatusText.textContent = state.objects.length + ' พื้นที่ • ' + state.lines.length + ' เส้น';
+        newObjectBtn.disabled = !hasImage;
+        closePolygonBtn.disabled = !(activeObj && activeObj.points.length >= 3);
+        undoPointBtn.disabled = !((activeObj && activeObj.points.length > 0) || (selectedObj && selectedObj.closed && selectedObj.points.length > 0));
+        clearAllObjectsBtn.disabled = state.objects.length === 0;
+
+        finishLineBtn.disabled = !(activeLine && activeLine.points.length >= 2);
+        newLineBtn.disabled = !hasImage;
+        undoLinePointBtn.disabled = !((activeLine && activeLine.points.length > 0) || (selectedLine && selectedLine.finished && selectedLine.points.length > 0));
+        clearAllLinesBtn.disabled = state.lines.length === 0;
+
+        syncStyleControls();
+        renderObjectsListPanel();
+      }
+
+      // -------------------- การวาดบน Canvas --------------------
+      function render() {
+        const cssW = state.canvasCssWidth;
+        const cssH = state.canvasCssHeight;
+        if (cssW <= 0 || cssH <= 0) return;
+
+        ctx.clearRect(0, 0, cssW, cssH);
+        if (!state.image) return;
+
+        const effScale = getEffectiveScale();
+        const x = state.view.offsetX;
+        const y = state.view.offsetY;
+        const w = state.image.naturalWidth * effScale;
+        const h = state.image.naturalHeight * effScale;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = 16;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+
+        ctx.drawImage(state.image, x, y, w, h);
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, w, h);
+
+        state.objects.forEach((obj) => {
+          if (obj.visible && obj.points.length > 0) drawSingleObject(obj);
+        });
+
+        state.lines.forEach((line) => {
+          if (line.visible && line.points.length > 0) drawSingleLine(line);
+        });
+
+        drawScaleLayer();
+      }
+
+      function drawRoundedRectPath(targetCtx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + radius, y);
+        targetCtx.lineTo(x + w - radius, y);
+        targetCtx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        targetCtx.lineTo(x + w, y + h - radius);
+        targetCtx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        targetCtx.lineTo(x + radius, y + h);
+        targetCtx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        targetCtx.lineTo(x, y + radius);
+        targetCtx.quadraticCurveTo(x, y, x + radius, y);
+        targetCtx.closePath();
+      }
+
+      function drawSingleLinePill(x, y, text, bgColor, textColor, fontSize) {
+        const size = fontSize || 12;
+        ctx.save();
+        ctx.font = '600 ' + size + 'px system-ui, "Sarabun", sans-serif';
+        const tw = ctx.measureText(text).width;
+        const bw = tw + 18;
+        const bh = size + 10;
+        drawRoundedRectPath(ctx, x - bw / 2, y - bh / 2, bw, bh, 7);
+        ctx.fillStyle = bgColor;
+        ctx.fill();
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y + 0.5);
+        ctx.restore();
+      }
+
+      function drawTwoLineBadge(x, y, title, subtitle, accentColor, hasScale, isSelected) {
+        ctx.save();
+        const font1 = '600 11.5px system-ui, "Sarabun", sans-serif';
+        const font2 = '700 13px system-ui, "Sarabun", sans-serif';
+        ctx.font = font1;
+        const w1 = ctx.measureText(title).width;
+        ctx.font = font2;
+        const w2 = ctx.measureText(subtitle).width;
+        const boxW = Math.max(w1, w2) + 30;
+        const boxH = 40;
+        const boxX = x - boxW / 2;
+        const boxY = y - boxH / 2;
+
+        drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, 8);
+        ctx.fillStyle = hasScale ? 'rgba(15, 23, 42, 0.88)' : 'rgba(180, 83, 9, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#ffffff' : accentColor;
+        ctx.lineWidth = isSelected ? 2 : 1.5;
+        ctx.stroke();
+
+        drawRoundedRectPath(ctx, boxX + 3, boxY + 5, 4, boxH - 10, 2);
+        ctx.fillStyle = accentColor;
+        ctx.fill();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = font1;
+        ctx.fillText(title, x + 2, y - 8);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = font2;
+        ctx.fillText(subtitle, x + 2, y + 8.5);
+        ctx.restore();
+      }
+
+      function drawScaleLayer() {
+        if (state.scalePoints.length === 0) return;
+        const pts = state.scalePoints.map(imageToCanvasCoords);
+        ctx.save();
+
+        if (pts.length === 2) {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          ctx.lineTo(pts[1].x, pts[1].y);
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          const label = state.pixelsPerMeter
+            ? 'สเกล: ' + state.lastScaleDistanceText
+            : getDistance(state.scalePoints[0], state.scalePoints[1]).toFixed(1) + ' px';
+          drawSingleLinePill(midX, midY - 16, label, 'rgba(180, 83, 9, 0.92)', '#ffffff', 11.5);
+        } else if (pts.length === 1 && state.mode === 'scale' && state.mouseCanvasPos && !state.isPanning) {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          ctx.lineTo(state.mouseCanvasPos.x, state.mouseCanvasPos.y);
+          ctx.setLineDash([6, 5]);
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        pts.forEach((pt) => {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#d97706';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function drawSingleObject(obj) {
+        const canvasPts = obj.points.map(imageToCanvasCoords);
+        const isSelected = obj.id === state.selectedObjectId;
+        const isDrawing = obj.id === state.drawingObjectId && !obj.closed;
+
+        ctx.save();
+        if (obj.closed && canvasPts.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(canvasPts[0].x, canvasPts[0].y);
+          for (let i = 1; i < canvasPts.length; i++) ctx.lineTo(canvasPts[i].x, canvasPts[i].y);
+          ctx.closePath();
+          ctx.fillStyle = hexToRgba(obj.color, obj.opacity);
+          ctx.fill();
+        }
+
+        if (isSelected && canvasPts.length >= 2) {
+          ctx.beginPath();
+          ctx.moveTo(canvasPts[0].x, canvasPts[0].y);
+          for (let i = 1; i < canvasPts.length; i++) ctx.lineTo(canvasPts[i].x, canvasPts[i].y);
+          if (obj.closed) ctx.closePath();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 5;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(canvasPts[0].x, canvasPts[0].y);
+        for (let i = 1; i < canvasPts.length; i++) ctx.lineTo(canvasPts[i].x, canvasPts[i].y);
+        if (obj.closed) ctx.closePath();
+        ctx.strokeStyle = obj.color;
+        ctx.lineWidth = isSelected ? 3 : 2.2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        if (isDrawing && state.mode === 'draw' && state.mouseCanvasPos && !state.isPanning) {
+          const lastPt = canvasPts[canvasPts.length - 1];
+          const targetPt = state.isHoveringStartVertex ? canvasPts[0] : state.mouseCanvasPos;
+          ctx.beginPath();
+          ctx.moveTo(lastPt.x, lastPt.y);
+          ctx.lineTo(targetPt.x, targetPt.y);
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = obj.color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        if (isDrawing && state.mode === 'draw' && canvasPts.length >= 3) {
+          const startPt = canvasPts[0];
+          ctx.beginPath();
+          ctx.arc(startPt.x, startPt.y, state.isHoveringStartVertex ? START_VERTEX_SNAP_RADIUS : 9, 0, Math.PI * 2);
+          if (state.isHoveringStartVertex) {
+            ctx.fillStyle = hexToRgba(obj.color, 0.25);
+            ctx.fill();
+          }
+          ctx.strokeStyle = obj.color;
+          ctx.lineWidth = state.isHoveringStartVertex ? 2 : 1.5;
+          ctx.stroke();
+        }
+
+        if (isDrawing || isSelected) {
+          canvasPts.forEach((pt, idx) => {
+            const isStart = idx === 0 && isDrawing;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, isStart ? 5.5 : 4.2, 0, Math.PI * 2);
+            ctx.fillStyle = isStart ? obj.color : '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = isStart ? '#ffffff' : obj.color;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          });
+        }
+
+        if (obj.closed && obj.points.length >= 3) {
+          const c = imageToCanvasCoords(calculatePolygonCentroid(obj.points));
+          const area = calculateObjectAreaSqm(obj);
+          drawTwoLineBadge(c.x, c.y, obj.name || 'Object', area !== null ? formatNumber(area) + ' ตร.ม.' : 'กรุณาตั้งสเกลก่อน', obj.color, area !== null, isSelected);
+        }
+        ctx.restore();
+      }
+
+      function drawSingleLine(line) {
+        const canvasPts = line.points.map(imageToCanvasCoords);
+        const isSelected = line.id === state.selectedLineId;
+        const isDrawing = line.id === state.drawingLineId && !line.finished;
+
+        ctx.save();
+        if (isSelected && canvasPts.length >= 2) {
+          ctx.beginPath();
+          ctx.moveTo(canvasPts[0].x, canvasPts[0].y);
+          for (let i = 1; i < canvasPts.length; i++) ctx.lineTo(canvasPts[i].x, canvasPts[i].y);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.lineWidth = 6;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        if (canvasPts.length >= 2) {
+          ctx.beginPath();
+          ctx.moveTo(canvasPts[0].x, canvasPts[0].y);
+          for (let i = 1; i < canvasPts.length; i++) ctx.lineTo(canvasPts[i].x, canvasPts[i].y);
+          ctx.strokeStyle = line.color;
+          ctx.lineWidth = isSelected ? 3.4 : 2.6;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        for (let i = 0; i < canvasPts.length - 1; i++) {
+          const segPx = getDistance(line.points[i], line.points[i + 1]);
+          const segText = state.pixelsPerMeter ? formatNumber(segPx / state.pixelsPerMeter) + ' ม.' : formatPixelDistance(segPx);
+          const midX = (canvasPts[i].x + canvasPts[i + 1].x) / 2;
+          const midY = (canvasPts[i].y + canvasPts[i + 1].y) / 2;
+          drawSingleLinePill(midX, midY - 13, segText, 'rgba(255, 255, 255, 0.93)', line.color, 11);
+        }
+
+        if (isDrawing && state.mode === 'line' && state.mouseCanvasPos && !state.isPanning) {
+          const lastC = canvasPts[canvasPts.length - 1];
+          const lastImg = line.points[line.points.length - 1];
+          ctx.beginPath();
+          ctx.moveTo(lastC.x, lastC.y);
+          ctx.lineTo(state.mouseCanvasPos.x, state.mouseCanvasPos.y);
+          ctx.setLineDash([6, 5]);
+          ctx.strokeStyle = line.color;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (state.mouseImagePos) {
+            const livePx = getDistance(lastImg, state.mouseImagePos);
+            const liveText = state.pixelsPerMeter ? formatNumber(livePx / state.pixelsPerMeter) + ' ม.' : formatPixelDistance(livePx);
+            drawSingleLinePill((lastC.x + state.mouseCanvasPos.x) / 2, (lastC.y + state.mouseCanvasPos.y) / 2 - 14, liveText, 'rgba(15, 23, 42, 0.88)', '#ffffff', 11.5);
+          }
+        }
+
+        canvasPts.forEach((pt, idx) => {
+          const isEnd = idx === 0 || idx === canvasPts.length - 1;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, isEnd ? 5 : 4, 0, Math.PI * 2);
+          ctx.fillStyle = isEnd ? line.color : '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = isEnd ? '#ffffff' : line.color;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+
+        if (line.finished && canvasPts.length >= 2) {
+          const endPt = canvasPts[canvasPts.length - 1];
+          const totalM = calculateLineTotalLengthM(line);
+          const label = (line.name || 'Line') + ': ' + (totalM !== null ? formatNumber(totalM) + ' ม.' : 'รอตั้งสเกล');
+          drawSingleLinePill(endPt.x, endPt.y + 20, label, totalM !== null ? 'rgba(15, 23, 42, 0.9)' : 'rgba(180, 83, 9, 0.92)', '#ffffff', 11.5);
+        }
+        ctx.restore();
+      }
+
+      // -------------------- ส่งออกรูปภาพสรุปผล (PNG) --------------------
+      function truncateText(targetCtx, text, maxW) {
+        if (!text || targetCtx.measureText(text).width <= maxW) return text || '';
+        let t = text;
+        while (t.length > 1 && targetCtx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+        return t + '…';
+      }
+
+      function exportSummaryImage() {
+        if (!state.image) return;
+        try {
+          const fontStack = 'system-ui, "Sarabun", sans-serif';
+          const natW = state.image.naturalWidth;
+          const natH = state.image.naturalHeight;
+          const imgScale = Math.min(1, 2400 / Math.max(natW, natH));
+          const expImgW = Math.max(1, Math.round(natW * imgScale));
+          const expImgH = Math.max(1, Math.round(natH * imgScale));
+          const panelW = Math.max(400, Math.min(720, Math.round(expImgW * 0.36)));
+          const uiScale = panelW / 400;
+          const badgeScale = Math.max(0.85, Math.min(2.2, Math.min(expImgW, expImgH) / 900));
+          const hasScale = Boolean(state.pixelsPerMeter && state.pixelsPerMeter > 0);
+
+          const objEntries = state.objects
+            .filter((o) => o.visible && o.closed && o.points.length >= 3)
+            .map((obj) => ({ obj, areaSqm: calculateObjectAreaSqm(obj) }));
+          const totalSqm = objEntries.reduce((s, e) => s + (e.areaSqm || 0), 0);
+
+          const lineEntries = state.lines
+            .filter((l) => l.visible && l.finished && l.points.length >= 2)
+            .map((line) => ({ line, lengthM: calculateLineTotalLengthM(line), segCount: Math.max(0, line.points.length - 1) }));
+          const totalMeters = lineEntries.reduce((s, e) => s + (e.lengthM || 0), 0);
+
+          const pad = Math.round(24 * uiScale);
+          const headerH = Math.round(56 * uiScale);
+          const secH = Math.round(24 * uiScale);
+          const cardH = Math.round(88 * uiScale);
+          const itemH = Math.round(46 * uiScale);
+          const itemGap = Math.round(8 * uiScale);
+          const emptyH = Math.round(52 * uiScale);
+
+          const objListH = objEntries.length ? objEntries.length * itemH + (objEntries.length - 1) * itemGap : emptyH;
+          const lineListH = lineEntries.length ? lineEntries.length * itemH + (lineEntries.length - 1) * itemGap : emptyH;
+          const panelH = pad + headerH + Math.round(14 * uiScale) + secH + cardH + objListH + Math.round(42 * uiScale) + secH + cardH + lineListH + pad + Math.round(32 * uiScale);
+
+          const exportW = expImgW + panelW;
+          const exportH = Math.max(expImgH, panelH);
+          const imgOffsetY = Math.round((exportH - expImgH) / 2);
+
+          const off = document.createElement('canvas');
+          off.width = exportW;
+          off.height = exportH;
+          const octx = off.getContext('2d');
+
+          const drawExportPill = (cx, cy, text, bg, fg, fSize) => {
+            octx.save();
+            octx.font = '600 ' + fSize + 'px ' + fontStack;
+            const bw = octx.measureText(text).width + Math.round(18 * badgeScale);
+            const bh = fSize + Math.round(10 * badgeScale);
+            drawRoundedRectPath(octx, cx - bw / 2, cy - bh / 2, bw, bh, Math.round(6 * badgeScale));
+            octx.fillStyle = bg;
+            octx.fill();
+            octx.fillStyle = fg;
+            octx.textAlign = 'center';
+            octx.textBaseline = 'middle';
+            octx.fillText(text, cx, cy + 0.5);
+            octx.restore();
+          };
+
+          // ด้านซ้าย: ภาพ + Objects + Lines
+          octx.fillStyle = '#eef2f6';
+          octx.fillRect(0, 0, expImgW, exportH);
+          octx.drawImage(state.image, 0, imgOffsetY, expImgW, expImgH);
+
+          objEntries.forEach(({ obj, areaSqm }) => {
+            const pts = obj.points.map((p) => ({ x: p.x * imgScale, y: imgOffsetY + p.y * imgScale }));
+            octx.save();
+            octx.beginPath();
+            octx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) octx.lineTo(pts[i].x, pts[i].y);
+            octx.closePath();
+            octx.fillStyle = hexToRgba(obj.color, obj.opacity);
+            octx.fill();
+            octx.strokeStyle = obj.color;
+            octx.lineWidth = Math.max(2, 2.5 * badgeScale);
+            octx.stroke();
+
+            const c = calculatePolygonCentroid(obj.points);
+            const cx = c.x * imgScale, cy = imgOffsetY + c.y * imgScale;
+            const t1 = obj.name || 'Object';
+            const t2 = areaSqm !== null ? formatNumber(areaSqm) + ' ตร.ม.' : 'รอตั้งสเกล';
+            const f1 = Math.round(12 * badgeScale), f2 = Math.round(14 * badgeScale);
+            octx.font = '600 ' + f1 + 'px ' + fontStack;
+            const w1 = octx.measureText(t1).width;
+            octx.font = '700 ' + f2 + 'px ' + fontStack;
+            const w2 = octx.measureText(t2).width;
+            const bw = Math.max(w1, w2) + Math.round(30 * badgeScale);
+            const bh = Math.round(44 * badgeScale);
+            drawRoundedRectPath(octx, cx - bw / 2, cy - bh / 2, bw, bh, Math.round(8 * badgeScale));
+            octx.fillStyle = areaSqm !== null ? 'rgba(15, 23, 42, 0.88)' : 'rgba(180, 83, 9, 0.92)';
+            octx.fill();
+            octx.strokeStyle = obj.color;
+            octx.lineWidth = Math.max(1.5, 1.8 * badgeScale);
+            octx.stroke();
+            octx.textAlign = 'center';
+            octx.textBaseline = 'middle';
+            octx.fillStyle = '#cbd5e1';
+            octx.font = '600 ' + f1 + 'px ' + fontStack;
+            octx.fillText(t1, cx, cy - Math.round(8 * badgeScale));
+            octx.fillStyle = '#ffffff';
+            octx.font = '700 ' + f2 + 'px ' + fontStack;
+            octx.fillText(t2, cx, cy + Math.round(9 * badgeScale));
+            octx.restore();
+          });
+
+          lineEntries.forEach(({ line, lengthM }) => {
+            const pts = line.points.map((p) => ({ x: p.x * imgScale, y: imgOffsetY + p.y * imgScale }));
+            octx.save();
+            octx.beginPath();
+            octx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) octx.lineTo(pts[i].x, pts[i].y);
+            octx.strokeStyle = line.color;
+            octx.lineWidth = Math.max(2.4, 3 * badgeScale);
+            octx.lineJoin = 'round';
+            octx.lineCap = 'round';
+            octx.stroke();
+
+            for (let i = 0; i < pts.length - 1; i++) {
+              const segPx = getDistance(line.points[i], line.points[i + 1]);
+              const segText = hasScale ? formatNumber(segPx / state.pixelsPerMeter) + ' ม.' : formatPixelDistance(segPx);
+              drawExportPill((pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2 - Math.round(13 * badgeScale), segText, 'rgba(255, 255, 255, 0.94)', line.color, Math.round(11 * badgeScale));
+            }
+            const endPt = pts[pts.length - 1];
+            drawExportPill(endPt.x, endPt.y + Math.round(20 * badgeScale), (line.name || 'Line') + ': ' + (lengthM !== null ? formatNumber(lengthM) + ' ม.' : 'รอตั้งสเกล'), lengthM !== null ? 'rgba(15, 23, 42, 0.9)' : 'rgba(180, 83, 9, 0.92)', '#ffffff', Math.round(12 * badgeScale));
+            octx.restore();
+          });
+
+          // ด้านขวา: แผงสรุปผล
+          const px = expImgW;
+          octx.fillStyle = '#f8fafc';
+          octx.fillRect(px, 0, panelW, exportH);
+          octx.fillStyle = '#cbd5e1';
+          octx.fillRect(px, 0, Math.max(1, Math.round(1.5 * uiScale)), exportH);
+
+          const ix = px + pad, iw = panelW - pad * 2;
+          const now = new Date();
+          const pad2 = (n) => String(n).padStart(2, '0');
+          const fileTag = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
+          const dateStr = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + (now.getFullYear() + 543) + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ' น.';
+
+          let cy = pad;
+          octx.textAlign = 'left';
+          octx.textBaseline = 'top';
+          octx.fillStyle = '#0f172a';
+          octx.font = '700 ' + Math.round(19 * uiScale) + 'px ' + fontStack;
+          octx.fillText('สรุปผลการวัดพื้นที่และระยะเส้น', ix, cy);
+          octx.fillStyle = '#64748b';
+          octx.font = '500 ' + Math.round(12 * uiScale) + 'px ' + fontStack;
+          octx.fillText(truncateText(octx, dateStr + (hasScale ? ' • สเกล ' + state.lastScaleDistanceText : ' • ยังไม่ตั้งสเกล'), iw), ix, cy + Math.round(28 * uiScale));
+          cy += headerH + Math.round(14 * uiScale);
+
+          // หมวด 1: พื้นที่
+          octx.fillStyle = '#0f172a';
+          octx.font = '700 ' + Math.round(14 * uiScale) + 'px ' + fontStack;
+          octx.fillText('1. สรุปพื้นที่ (Objects) — ' + objEntries.length + ' รายการ', ix, cy);
+          cy += secH + Math.round(8 * uiScale);
+
+          drawRoundedRectPath(octx, ix, cy, iw, cardH, Math.round(12 * uiScale));
+          octx.fillStyle = '#0f172a';
+          octx.fill();
+          octx.fillStyle = '#cbd5e1';
+          octx.font = '500 ' + Math.round(12 * uiScale) + 'px ' + fontStack;
+          octx.fillText('พื้นที่รวมทั้งหมด', ix + Math.round(16 * uiScale), cy + Math.round(12 * uiScale));
+          octx.fillStyle = '#ffffff';
+          octx.font = '700 ' + Math.round(26 * uiScale) + 'px ' + fontStack;
+          const areaStr = (objEntries.length && hasScale) ? formatNumber(totalSqm) + ' ตร.ม.' : '0.00 ตร.ม.';
+          octx.fillText(areaStr, ix + Math.round(16 * uiScale), cy + Math.round(34 * uiScale));
+          cy += cardH + Math.round(10 * uiScale);
+
+          if (!objEntries.length) {
+            drawRoundedRectPath(octx, ix, cy, iw, emptyH, Math.round(10 * uiScale));
+            octx.fillStyle = '#ffffff';
+            octx.fill();
+            octx.fillStyle = '#64748b';
+            octx.textAlign = 'center';
+            octx.textBaseline = 'middle';
+            octx.font = '500 ' + Math.round(12 * uiScale) + 'px ' + fontStack;
+            octx.fillText('ไม่มีรายการพื้นที่ที่แสดงผล', ix + iw / 2, cy + emptyH / 2);
+            cy += emptyH;
+          } else {
+            objEntries.forEach(({ obj, areaSqm }, idx) => {
+              drawRoundedRectPath(octx, ix, cy, iw, itemH, Math.round(10 * uiScale));
+              octx.fillStyle = '#ffffff';
+              octx.fill();
+              octx.strokeStyle = '#e2e8f0';
+              octx.stroke();
+
+              const sw = Math.round(14 * uiScale);
+              drawRoundedRectPath(octx, ix + Math.round(12 * uiScale), cy + (itemH - sw) / 2, sw, sw, Math.round(4 * uiScale));
+              octx.fillStyle = obj.color;
+              octx.fill();
+
+              const valTxt = areaSqm !== null ? formatNumber(areaSqm) + ' ตร.ม.' : 'รอตั้งสเกล';
+              octx.font = '700 ' + Math.round(13 * uiScale) + 'px ' + fontStack;
+              octx.fillStyle = areaSqm !== null ? '#0f172a' : '#b45309';
+              octx.textAlign = 'right';
+              octx.textBaseline = 'middle';
+              octx.fillText(valTxt, ix + iw - Math.round(12 * uiScale), cy + itemH / 2);
+
+              octx.font = '600 ' + Math.round(13 * uiScale) + 'px ' + fontStack;
+              octx.fillStyle = '#1e293b';
+              octx.textAlign = 'left';
+              octx.fillText(truncateText(octx, obj.name || 'Object', iw * 0.52), ix + Math.round(34 * uiScale), cy + itemH / 2);
+              cy += itemH + (idx < objEntries.length - 1 ? itemGap : 0);
+            });
+          }
+
+          cy += Math.round(24 * uiScale);
+
+          // หมวด 2: ระยะเส้น
+          octx.textAlign = 'left';
+          octx.textBaseline = 'top';
+          octx.fillStyle = '#0c4a6e';
+          octx.font = '700 ' + Math.round(14 * uiScale) + 'px ' + fontStack;
+          octx.fillText('2. สรุประยะเส้น (Lines) — ' + lineEntries.length + ' รายการ', ix, cy);
+          cy += secH + Math.round(8 * uiScale);
+
+          drawRoundedRectPath(octx, ix, cy, iw, cardH, Math.round(12 * uiScale));
+          octx.fillStyle = '#0369a1';
+          octx.fill();
+          octx.fillStyle = '#e0f2fe';
+          octx.font = '500 ' + Math.round(12 * uiScale) + 'px ' + fontStack;
+          octx.fillText('ระยะเส้นรวมทั้งหมด', ix + Math.round(16 * uiScale), cy + Math.round(12 * uiScale));
+          octx.fillStyle = '#ffffff';
+          octx.font = '700 ' + Math.round(26 * uiScale) + 'px ' + fontStack;
+          const lineStr = (lineEntries.length && hasScale) ? formatNumber(totalMeters) + ' ม.' : '0.00 ม.';
+          octx.fillText(lineStr, ix + Math.round(16 * uiScale), cy + Math.round(34 * uiScale));
+          cy += cardH + Math.round(10 * uiScale);
+
+          if (!lineEntries.length) {
+            drawRoundedRectPath(octx, ix, cy, iw, emptyH, Math.round(10 * uiScale));
+            octx.fillStyle = '#ffffff';
+            octx.fill();
+            octx.fillStyle = '#64748b';
+            octx.textAlign = 'center';
+            octx.textBaseline = 'middle';
+            octx.font = '500 ' + Math.round(12 * uiScale) + 'px ' + fontStack;
+            octx.fillText('ไม่มีรายการวัดระยะเส้นที่แสดงผล', ix + iw / 2, cy + emptyH / 2);
+          } else {
+            lineEntries.forEach(({ line, lengthM, segCount }, idx) => {
+              drawRoundedRectPath(octx, ix, cy, iw, itemH, Math.round(10 * uiScale));
+              octx.fillStyle = '#ffffff';
+              octx.fill();
+              octx.strokeStyle = '#e2e8f0';
+              octx.stroke();
+
+              const sw = Math.round(14 * uiScale);
+              drawRoundedRectPath(octx, ix + Math.round(12 * uiScale), cy + (itemH - sw) / 2, sw, sw, sw / 2);
+              octx.fillStyle = line.color;
+              octx.fill();
+
+              const valTxt = lengthM !== null ? formatNumber(lengthM) + ' ม.' : 'รอตั้งสเกล';
+              octx.font = '700 ' + Math.round(13 * uiScale) + 'px ' + fontStack;
+              octx.fillStyle = lengthM !== null ? '#0c4a6e' : '#b45309';
+              octx.textAlign = 'right';
+              octx.textBaseline = 'middle';
+              octx.fillText(valTxt, ix + iw - Math.round(12 * uiScale), cy + itemH / 2);
+
+              octx.font = '600 ' + Math.round(13 * uiScale) + 'px ' + fontStack;
+              octx.fillStyle = '#1e293b';
+              octx.textAlign = 'left';
+              octx.fillText(truncateText(octx, (line.name || 'Line') + ' (' + segCount + ' ช่วง)', iw * 0.54), ix + Math.round(34 * uiScale), cy + itemH / 2);
+              cy += itemH + (idx < lineEntries.length - 1 ? itemGap : 0);
+            });
+          }
+
+          const filename = 'area-report-' + fileTag + '.png';
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = off.toDataURL('image/png');
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('ดาวน์โหลดรูปภาพสรุปผลเรียบร้อยแล้ว', 'success');
+        } catch (err) {
+          showToast('เกิดข้อผิดพลาดในการสร้างรูปภาพสรุปผล', 'error');
+        }
+      }
+
+      // -------------------- ชุดสีแนะนำ --------------------
+      function initColorSwatches() {
+        presetSwatches.innerHTML = '';
+        COLOR_PALETTE.forEach((hex) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch-btn';
+          btn.style.backgroundColor = hex;
+          btn.title = hex.toUpperCase();
+          btn.addEventListener('click', () => applyColorChange(hex));
+          presetSwatches.appendChild(btn);
+        });
+      }
+
+      function applyColorChange(hex) {
+        const selLine = getSelectedLine();
+        const selObj = getSelectedObject();
+        if (selLine) {
+          selLine.color = hex;
+          const sw = objectsListContainer.querySelector('[data-swatch-id="line-' + selLine.id + '"]');
+          if (sw) sw.style.backgroundColor = hex;
+        } else if (selObj) {
+          selObj.color = hex;
+          const sw = objectsListContainer.querySelector('[data-swatch-id="obj-' + selObj.id + '"]');
+          if (sw) sw.style.backgroundColor = hex;
+        } else if (state.mode === 'line') {
+          state.defaultLineColor = hex;
+        } else {
+          state.defaultColor = hex;
+        }
+        syncStyleControls();
+        render();
+      }
+
+      function applyOpacityChange(percent) {
+        const val = Math.max(0, Math.min(100, percent)) / 100;
+        const sel = getSelectedObject();
+        if (sel) sel.opacity = val;
+        else state.defaultOpacity = val;
+        fillOpacityValue.textContent = Math.round(val * 100) + '%';
+        render();
+      }
+
+      // -------------------- Event Listeners --------------------
+      function openFilePicker() {
+        imageUploadInput.value = '';
+        imageUploadInput.click();
+      }
+
+      uploadBtn.addEventListener('click', openFilePicker);
+      emptyUploadCard.addEventListener('click', openFilePicker);
+      imageUploadInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleImageFile(file);
+        imageUploadInput.value = '';
+      });
+
+      workspaceArea.addEventListener('dragenter', (e) => { e.preventDefault(); state.dragDepth++; dropZoneOverlay.classList.remove('hidden'); });
+      workspaceArea.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+      workspaceArea.addEventListener('dragleave', (e) => { e.preventDefault(); state.dragDepth = Math.max(0, state.dragDepth - 1); if (state.dragDepth === 0) dropZoneOverlay.classList.add('hidden'); });
+      workspaceArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        state.dragDepth = 0;
+        dropZoneOverlay.classList.add('hidden');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) handleImageFile(e.dataTransfer.files[0]);
+      });
+
+      modeScaleBtn.addEventListener('click', () => {
+        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อนตั้งสเกล', 'warning'); return; }
+        state.mode = 'scale';
+        state.isHoveringStartVertex = false;
+        updateUI();
+        render();
+      });
+
+      confirmScaleBtn.addEventListener('click', () => {
+        if (state.scalePoints.length !== 2) return;
+        const rawVal = parseFloat(scaleDistanceInput.value);
+        if (isNaN(rawVal) || rawVal <= 0) { showToast('กรุณากรอกระยะจริงที่มากกว่า 0', 'warning'); scaleDistanceInput.focus(); return; }
+        const pxDist = getDistance(state.scalePoints[0], state.scalePoints[1]);
+        if (pxDist < 1) { showToast('จุดอ้างอิงอยู่ใกล้กันเกินไป', 'error'); return; }
+
+        const unit = scaleUnitSelect.value;
+        const meters = unit === 'cm' ? rawVal / 100 : rawVal;
+        state.pixelsPerMeter = pxDist / meters;
+        state.lastScaleDistanceText = rawVal + ' ' + (unit === 'cm' ? 'ซม.' : 'ม.');
+        if (state.objects.length === 0 && state.lines.length === 0) state.mode = 'draw';
+        updateUI();
+        render();
+        showToast('บันทึกสเกลเรียบร้อยแล้ว พื้นที่และระยะทั้งหมดอัปเดตอัตโนมัติ', 'success');
+      });
+
+      scaleDistanceInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !confirmScaleBtn.disabled) confirmScaleBtn.click();
+      });
+
+      clearScaleBtn.addEventListener('click', () => {
+        state.scalePoints = [];
+        state.pixelsPerMeter = null;
+        state.lastScaleDistanceText = '';
+        scaleDistanceInput.value = '';
+        updateUI();
+        render();
+        showToast('ล้างสเกลที่ตั้งไว้แล้ว พื้นที่และเส้นที่วาดไว้ยังคงอยู่', 'info');
+      });
+
+      modeDrawBtn.addEventListener('click', () => {
+        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อน', 'warning'); return; }
+        state.mode = 'draw';
+        updateUI();
+        render();
+      });
+
+      modeLineBtn.addEventListener('click', () => {
+        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อน', 'warning'); return; }
+        state.mode = 'line';
+        state.isHoveringStartVertex = false;
+        updateUI();
+        render();
+      });
+
+      newObjectBtn.addEventListener('click', () => {
+        if (!state.image) return;
+        const active = getActiveDrawingObject();
+        if (active) {
+          if (active.points.length >= 3) closeCurrentDrawingObject();
+          else if (active.points.length === 0) { state.mode = 'draw'; updateUI(); return; }
+          else { showToast('กรุณาวางอย่างน้อย 3 จุดก่อนเริ่มชิ้นใหม่', 'warning'); return; }
+        }
+        createNewObject();
+        state.mode = 'draw';
+        updateUI();
+        render();
+      });
+
+      closePolygonBtn.addEventListener('click', () => closeCurrentDrawingObject());
+
+      undoPointBtn.addEventListener('click', () => {
+        const active = getActiveDrawingObject();
+        if (active && active.points.length > 0) {
+          active.points.pop();
+          if (active.points.length === 0) {
+            const idx = state.objects.findIndex((o) => o.id === active.id);
+            if (idx !== -1) state.objects.splice(idx, 1);
+            state.drawingObjectId = null;
+            if (state.selectedObjectId === active.id) state.selectedObjectId = state.objects.length ? state.objects[state.objects.length - 1].id : null;
+          }
+          state.isHoveringStartVertex = false;
+          updateUI();
+          render();
+          return;
+        }
+        const sel = getSelectedObject();
+        if (sel && sel.closed && sel.points.length > 0) {
+          sel.closed = false;
+          state.drawingObjectId = sel.id;
+          state.mode = 'draw';
+          updateUI();
+          render();
+        }
+      });
+
+      clearAllObjectsBtn.addEventListener('click', () => {
+        if (!state.objects.length) return;
+        openConfirmModal('ยืนยันการล้างพื้นที่ทั้งหมด', 'ต้องการลบ Object ทั้งหมดใช่หรือไม่? เส้นวัดระยะและสเกลจะยังคงอยู่', clearAllObjects);
+      });
+
+      finishLineBtn.addEventListener('click', () => finishCurrentDrawingLine());
+
+      newLineBtn.addEventListener('click', () => {
+        if (!state.image) return;
+        const active = getActiveDrawingLine();
+        if (active) {
+          if (active.points.length >= 2) finishCurrentDrawingLine();
+          else if (active.points.length === 0) { state.mode = 'line'; updateUI(); return; }
+          else { showToast('กรุณาวางอย่างน้อย 2 จุดก่อนเริ่มเส้นใหม่', 'warning'); return; }
+        }
+        createNewLine();
+        state.mode = 'line';
+        updateUI();
+        render();
+      });
+
+      function undoLastLinePoint() {
+        const active = getActiveDrawingLine();
+        if (active && active.points.length > 0) {
+          active.points.pop();
+          if (active.points.length === 0) {
+            const idx = state.lines.findIndex((l) => l.id === active.id);
+            if (idx !== -1) state.lines.splice(idx, 1);
+            state.drawingLineId = null;
+            if (state.selectedLineId === active.id) state.selectedLineId = state.lines.length ? state.lines[state.lines.length - 1].id : null;
+          }
+          updateUI();
+          render();
+          return;
+        }
+        const sel = getSelectedLine();
+        if (sel && sel.finished && sel.points.length > 0) {
+          sel.finished = false;
+          state.drawingLineId = sel.id;
+          state.mode = 'line';
+          updateUI();
+          render();
+        }
+      }
+
+      undoLinePointBtn.addEventListener('click', undoLastLinePoint);
+
+      clearAllLinesBtn.addEventListener('click', () => {
+        if (!state.lines.length) return;
+        openConfirmModal('ยืนยันการล้างเส้นวัดระยะทั้งหมด', 'ต้องการลบ Line ทั้งหมดใช่หรือไม่? พื้นที่และสเกลจะยังคงอยู่', clearAllLines);
+      });
+
+      confirmCancelBtn.addEventListener('click', () => { state.pendingConfirmAction = null; confirmModal.classList.add('hidden'); });
+      confirmOkBtn.addEventListener('click', () => {
+        const fn = state.pendingConfirmAction;
+        state.pendingConfirmAction = null;
+        confirmModal.classList.add('hidden');
+        if (typeof fn === 'function') fn();
+      });
+      confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) { state.pendingConfirmAction = null; confirmModal.classList.add('hidden'); } });
+
+      tabAllBtn.addEventListener('click', () => { state.activeRightTab = 'all'; renderObjectsListPanel(); });
+      tabObjectsBtn.addEventListener('click', () => { state.activeRightTab = 'objects'; renderObjectsListPanel(); });
+      tabLinesBtn.addEventListener('click', () => { state.activeRightTab = 'lines'; renderObjectsListPanel(); });
+
+      fillColorInput.addEventListener('input', (e) => applyColorChange(e.target.value));
+      fillOpacityInput.addEventListener('input', (e) => applyOpacityChange(parseInt(e.target.value, 10)));
+
+      modePanBtn.addEventListener('click', () => {
+        if (!state.image) return;
+        state.mode = state.mode === 'pan' ? 'idle' : 'pan';
+        state.isHoveringStartVertex = false;
+        updateUI();
+        render();
+      });
+
+      zoomInBtn.addEventListener('click', () => zoomAtPoint(state.view.zoom * 1.25, { x: state.canvasCssWidth / 2, y: state.canvasCssHeight / 2 }));
+      zoomOutBtn.addEventListener('click', () => zoomAtPoint(state.view.zoom / 1.25, { x: state.canvasCssWidth / 2, y: state.canvasCssHeight / 2 }));
+      zoomFitBtn.addEventListener('click', () => fitToView(true));
+
+      function setObjectsPanelOpen(isOpen) {
+        state.isObjectsPanelOpen = isOpen;
+        objectsPanel.classList.toggle('collapsed', !isOpen);
+        toggleObjectsPanelHandle.setAttribute('aria-expanded', String(isOpen));
+        handleChevronIcon.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+        setTimeout(() => requestAnimationFrame(() => resizeCanvas(false)), 220);
+      }
+      toggleObjectsPanelHandle.addEventListener('click', () => setObjectsPanelOpen(!state.isObjectsPanelOpen));
+      collapseObjectsPanelBtn.addEventListener('click', () => setObjectsPanelOpen(false));
+
+      exportPngBtn.addEventListener('click', exportSummaryImage);
+      exportPngPanelBtn.addEventListener('click', exportSummaryImage);
+
+      // -------------------- การโต้ตอบบน Canvas --------------------
+      function handleCanvasClickAction(clientX, clientY) {
+        if (!state.image) return;
+        const canvasPt = getCanvasPointFromEvent(clientX, clientY);
+        if (!isPointInsideImage(canvasPt)) return;
+        const imgPt = canvasToImageCoords(canvasPt);
+
+        if (state.mode === 'scale') {
+          if (state.scalePoints.length >= 2) state.scalePoints = [imgPt];
+          else state.scalePoints.push(imgPt);
+          if (state.scalePoints.length === 2) scaleDistanceInput.focus();
+          updateUI();
+          render();
+          return;
+        }
+
+        if (state.mode === 'draw') {
+          let activeObj = getActiveDrawingObject();
+          if (!activeObj) activeObj = createNewObject();
+          if (activeObj.points.length >= 3) {
+            const startC = imageToCanvasCoords(activeObj.points[0]);
+            if (getDistance(canvasPt, startC) <= START_VERTEX_SNAP_RADIUS) {
+              closeCurrentDrawingObject();
+              return;
+            }
+          }
+          activeObj.points.push(imgPt);
+          selectObject(activeObj.id);
+          updateUI();
+          render();
+          return;
+        }
+
+        if (state.mode === 'line') {
+          let activeLine = getActiveDrawingLine();
+          if (!activeLine) activeLine = createNewLine();
+          if (activeLine.points.length >= 2) {
+            const lastC = imageToCanvasCoords(activeLine.points[activeLine.points.length - 1]);
+            if (getDistance(canvasPt, lastC) <= 8) {
+              finishCurrentDrawingLine();
+              return;
+            }
+          }
+          activeLine.points.push(imgPt);
+          selectLine(activeLine.id);
+          updateUI();
+          render();
+          return;
+        }
+
+        const hitLine = findLineAtCanvasPoint(canvasPt);
+        if (hitLine) { selectLine(hitLine.id); syncStyleControls(); updateObjectCardSelections(); render(); return; }
+        const hitObj = findObjectAtImagePoint(imgPt);
+        if (hitObj) { selectObject(hitObj.id); syncStyleControls(); updateObjectCardSelections(); render(); }
+      }
+
+      function startPanning(clientX, clientY) {
+        if (!state.image) return;
+        state.isPanning = true;
+        state.panDragged = false;
+        state.panStart = { clientX, clientY, offsetX: state.view.offsetX, offsetY: state.view.offsetY };
+        updateCanvasCursor();
+      }
+
+      function movePanning(clientX, clientY) {
+        if (!state.isPanning) return;
+        const dx = clientX - state.panStart.clientX;
+        const dy = clientY - state.panStart.clientY;
+        if (Math.hypot(dx, dy) > 4) state.panDragged = true;
+        state.view.offsetX = state.panStart.offsetX + dx;
+        state.view.offsetY = state.panStart.offsetY + dy;
+        render();
+      }
+
+      function stopPanning(clientX, clientY, allowSelect) {
+        if (!state.isPanning) return;
+        const wasDragged = state.panDragged;
+        state.isPanning = false;
+        updateCanvasCursor();
+        if (allowSelect && !wasDragged && clientX !== undefined && clientY !== undefined) {
+          const canvasPt = getCanvasPointFromEvent(clientX, clientY);
+          if (isPointInsideImage(canvasPt)) {
+            const hitLine = findLineAtCanvasPoint(canvasPt);
+            if (hitLine) { selectLine(hitLine.id); syncStyleControls(); updateObjectCardSelections(); render(); return; }
+            const hitObj = findObjectAtImagePoint(canvasToImageCoords(canvasPt));
+            if (hitObj) { selectObject(hitObj.id); syncStyleControls(); updateObjectCardSelections(); render(); }
+          }
+        }
+      }
+
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (!state.image) return;
+        if (e.button === 1 || e.button === 2 || state.mode === 'pan' || state.isSpacePressed) {
+          e.preventDefault();
+          startPanning(e.clientX, e.clientY);
+          return;
+        }
+        if (e.button === 0) handleCanvasClickAction(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (state.isPanning) { movePanning(e.clientX, e.clientY); return; }
+        if (!state.image) return;
+        const canvasPt = getCanvasPointFromEvent(e.clientX, e.clientY);
+        state.mouseCanvasPos = canvasPt;
+        state.mouseImagePos = canvasToImageCoords(canvasPt);
+        canvasCoordsInfo.textContent = isPointInsideImage(canvasPt)
+          ? 'X: ' + Math.round(state.mouseImagePos.x) + ' px, Y: ' + Math.round(state.mouseImagePos.y) + ' px'
+          : '-';
+
+        let hoveringStart = false;
+        const activeObj = getActiveDrawingObject();
+        if (state.mode === 'draw' && activeObj && activeObj.points.length >= 3) {
+          if (getDistance(canvasPt, imageToCanvasCoords(activeObj.points[0])) <= START_VERTEX_SNAP_RADIUS) hoveringStart = true;
+        }
+        state.isHoveringStartVertex = hoveringStart;
+        updateCanvasCursor();
+        render();
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (state.isPanning) stopPanning(e.clientX, e.clientY, state.mode === 'pan');
+      });
+
+      canvas.addEventListener('dblclick', (e) => {
+        if (!state.image || state.mode !== 'line') return;
+        const activeLine = getActiveDrawingLine();
+        if (activeLine && activeLine.points.length >= 2) {
+          e.preventDefault();
+          finishCurrentDrawingLine();
+        }
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        if (!state.image) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+        zoomAtPoint(state.view.zoom * factor, getCanvasPointFromEvent(e.clientX, e.clientY));
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+        if (e.key === 'Escape') {
+          if (!confirmModal.classList.contains('hidden')) {
+            state.pendingConfirmAction = null;
+            confirmModal.classList.add('hidden');
+            return;
+          }
+          if (!isTyping && state.mode === 'line' && getActiveDrawingLine()) {
+            e.preventDefault();
+            cancelCurrentDrawingLine();
+            return;
+          }
+        }
+        if (isTyping) return;
+
+        if (e.key === 'Enter' && state.mode === 'line') {
+          const activeLine = getActiveDrawingLine();
+          if (activeLine && activeLine.points.length >= 2) { e.preventDefault(); finishCurrentDrawingLine(); }
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          if (state.mode === 'line') { e.preventDefault(); undoLastLinePoint(); return; }
+          if (state.mode === 'draw' && !undoPointBtn.disabled) { e.preventDefault(); undoPointBtn.click(); return; }
+        }
+
+        if (e.code === 'Space' && state.image) {
+          e.preventDefault();
+          if (!state.isSpacePressed) { state.isSpacePressed = true; updateCanvasCursor(); }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' && state.isSpacePressed) { state.isSpacePressed = false; updateCanvasCursor(); }
+      });
+
+      // Touch Events
+      canvas.addEventListener('touchstart', (e) => {
+        if (!state.image) return;
+        e.preventDefault();
+        if (e.touches.length === 2) {
+          stopPanning();
+          const p1 = getCanvasPointFromEvent(e.touches[0].clientX, e.touches[0].clientY);
+          const p2 = getCanvasPointFromEvent(e.touches[1].clientX, e.touches[1].clientY);
+          state.pinchState = { startDist: Math.max(1, getDistance(p1, p2)), startZoom: state.view.zoom };
+        } else if (e.touches.length === 1) {
+          const t = e.touches[0];
+          if (state.mode === 'pan') startPanning(t.clientX, t.clientY);
+          else handleCanvasClickAction(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (!state.image) return;
+        e.preventDefault();
+        if (e.touches.length === 2 && state.pinchState) {
+          const p1 = getCanvasPointFromEvent(e.touches[0].clientX, e.touches[0].clientY);
+          const p2 = getCanvasPointFromEvent(e.touches[1].clientX, e.touches[1].clientY);
+          zoomAtPoint(state.pinchState.startZoom * (Math.max(1, getDistance(p1, p2)) / state.pinchState.startDist), { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 });
+        } else if (e.touches.length === 1 && state.isPanning) {
+          movePanning(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        if (e.touches.length < 2) state.pinchState = null;
+        if (e.touches.length === 0) {
+          const t = e.changedTouches && e.changedTouches[0];
+          stopPanning(t ? t.clientX : undefined, t ? t.clientY : undefined, state.mode === 'pan');
+        }
+      });
+
+      // -------------------- เริ่มต้นระบบ --------------------
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => requestAnimationFrame(() => resizeCanvas(false))).observe(canvasContainer);
+      }
+      window.addEventListener('resize', () => requestAnimationFrame(() => resizeCanvas(false)));
+
+      initColorSwatches();
+      requestAnimationFrame(() => {
+        resizeCanvas(true);
+        updateUI();
+      });
+    })();
+  </script>
+</body>
+</html>
