@@ -117,6 +117,23 @@
       margin-top: 2px;
     }
 
+    .autosave-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 5px;
+      font-size: 10.5px;
+      color: #5eead4;
+      background: rgba(15, 118, 110, 0.25);
+      border: 1px solid rgba(94, 234, 212, 0.25);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .autosave-badge.hidden {
+      display: none;
+    }
+
     .sidebar-scroll {
       flex: 1;
       overflow-y: auto;
@@ -298,11 +315,17 @@
       gap: 8px;
     }
 
-    .mode-switcher-2col .btn {
+    .mode-switcher-3col {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .mode-switcher-3col .btn {
       flex-direction: column;
       gap: 4px;
-      padding: 9px 6px;
-      font-size: 12px;
+      padding: 8px 4px;
+      font-size: 11.5px;
       text-align: center;
       line-height: 1.25;
     }
@@ -641,6 +664,83 @@
 
     .empty-card:hover .empty-cta {
       background: var(--accent);
+    }
+
+    .empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .empty-cta-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .empty-cta-secondary:hover {
+      background: #f1f5f9;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* แถบกู้คืนงานอัตโนมัติ (IndexedDB Recovery Banner) */
+    .recovery-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid rgba(94, 234, 212, 0.35);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-lg);
+      max-width: calc(100% - 32px);
+      flex-wrap: wrap;
+    }
+
+    .recovery-banner.hidden {
+      display: none;
+    }
+
+    .recovery-info {
+      font-size: 12px;
+      line-height: 1.4;
+      color: #e2e8f0;
+    }
+
+    .recovery-info strong {
+      color: #5eead4;
+      font-weight: 600;
+    }
+
+    .recovery-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .recovery-actions .btn {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 12px;
     }
 
     /* Drag & Drop Overlay */
@@ -1276,6 +1376,14 @@
     accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
   />
 
+  <!-- Input เปิดไฟล์โปรเจกต์ .areaproj / .json (ซ่อนไว้) -->
+  <input
+    type="file"
+    id="projectUploadInput"
+    class="sr-only-input"
+    accept=".areaproj,.json,application/json"
+  />
+
   <div class="app-shell">
     <!-- ==================== 1. แถบเครื่องมือด้านซ้าย ==================== -->
     <aside class="sidebar-left">
@@ -1290,16 +1398,17 @@
         <div>
           <h1 class="app-title">คำนวณพื้นที่และวัดระยะ</h1>
           <p class="app-subtitle">แบบแปลนอาคาร &amp; โฉนดที่ดิน</p>
+          <span id="autoSaveBadge" class="autosave-badge hidden">บันทึกอัตโนมัติแล้ว</span>
         </div>
       </header>
 
       <div class="sidebar-scroll">
-        <!-- ขั้นตอนที่ 1: อัปโหลดไฟล์ภาพ -->
+        <!-- ขั้นตอนที่ 1: ไฟล์งานและภาพพื้นหลัง -->
         <section class="tool-card">
           <div class="tool-card-header">
             <h2 class="tool-card-title">
               <span class="step-badge">1</span>
-              อัปโหลดภาพแบบแปลน
+              ไฟล์งานและภาพพื้นหลัง
             </h2>
           </div>
 
@@ -1312,7 +1421,24 @@
             <span id="uploadBtnLabel">เลือกไฟล์ภาพ (.jpg, .png, .webp)</span>
           </button>
 
-          <p id="fileNameDisplay" class="file-meta">ยังไม่ได้เลือกไฟล์ภาพ (หรือลากไฟล์มาวางได้)</p>
+          <div class="btn-row-2" style="margin-top:8px;">
+            <button id="saveProjectBtn" type="button" class="btn btn-outline btn-sm" disabled title="บันทึกงานเป็นไฟล์ .areaproj เพื่อกลับมาแก้ไขภายหลัง">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+              บันทึกโปรเจกต์
+            </button>
+            <button id="loadProjectBtn" type="button" class="btn btn-outline btn-sm" title="เปิดไฟล์โปรเจกต์ .areaproj เดิมมาแก้ไขต่อ">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+              เปิดโปรเจกต์เดิม
+            </button>
+          </div>
+
+          <p id="fileNameDisplay" class="file-meta">ยังไม่ได้เลือกไฟล์ภาพ (หรือลากภาพ/.areaproj มาวางได้)</p>
         </section>
 
         <!-- ขั้นตอนที่ 2: ตั้งสเกลอ้างอิง -->
@@ -1385,23 +1511,41 @@
             <span id="drawingStatusText" class="helper-text" style="margin-top:0;">0 พื้นที่ • 0 เส้น</span>
           </div>
 
-          <div class="mode-switcher-2col">
+          <div class="mode-switcher-3col">
             <button id="modeDrawBtn" type="button" class="btn btn-outline">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 7l7-3 9 4-4 12-10-2L4 7z"></path>
               </svg>
               <span>วาดพื้นที่<br />(Object)</span>
             </button>
             <button id="modeLineBtn" type="button" class="btn btn-outline">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 17 9 11 14 15 21 7"></polyline>
                 <circle cx="3" cy="17" r="2"></circle>
                 <circle cx="9" cy="11" r="2"></circle>
                 <circle cx="14" cy="15" r="2"></circle>
                 <circle cx="21" cy="7" r="2"></circle>
               </svg>
-              <span>วัดระยะเส้น<br />(Line)</span>
+              <span>วัดระยะ<br />(Line)</span>
             </button>
+            <button id="modeSelectEditBtn" type="button" class="btn btn-outline" title="เลือกวัตถุ เลื่อนภาพ หรือลากขยับจุดมุมเดิม">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 9l-3 3 3 3"></path>
+                <path d="M9 5l3-3 3 3"></path>
+                <path d="M15 19l-3 3-3-3"></path>
+                <path d="M19 9l3 3-3 3"></path>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <line x1="12" y1="2" x2="12" y2="22"></line>
+              </svg>
+              <span>เลือก /<br />แก้ไขจุด</span>
+            </button>
+          </div>
+
+          <!-- คำแนะนำของโหมดเลือก / เลื่อนภาพ / แก้ไขจุด -->
+          <div id="selectSubControls" class="subcontrols-panel hidden">
+            <p class="helper-text">
+              คลิกเลือก <strong>Object</strong> หรือ <strong>Line</strong> เพื่อปรับสี หรือ <strong>คลิกลากจุดมุม (วงกลมสีขาว)</strong> เพื่อขยับตำแหน่งได้ทันทีโดยไม่ต้องวาดใหม่ พื้นที่และระยะจะคำนวณอัปเดตอัตโนมัติ
+            </p>
           </div>
 
           <!-- ปุ่มควบคุมของโหมดวาดพื้นที่ -->
@@ -1527,9 +1671,20 @@
       <div id="canvasContainer" class="canvas-container">
         <canvas id="mainCanvas"></canvas>
 
+        <!-- แถบกู้คืนงานอัตโนมัติจาก IndexedDB -->
+        <div id="recoveryBanner" class="recovery-banner hidden" role="status">
+          <div class="recovery-info">
+            พบงานล่าสุดที่บันทึกอัตโนมัติ: <strong id="recoveryInfoText">-</strong>
+          </div>
+          <div class="recovery-actions">
+            <button id="recoverSessionBtn" type="button" class="btn btn-emerald">กู้คืนงานล่าสุด</button>
+            <button id="discardSessionBtn" type="button" class="btn btn-outline">เริ่มงานใหม่</button>
+          </div>
+        </div>
+
         <!-- การ์ดอัปโหลดตรงกลางเมื่อยังไม่มีภาพ -->
         <div id="emptyStateOverlay" class="empty-overlay">
-          <button id="emptyUploadCard" type="button" class="empty-card">
+          <div id="emptyUploadCard" class="empty-card" role="button" tabindex="0">
             <div class="empty-icon-box">
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -1537,6 +1692,42 @@
                 <polyline points="21 15 16 10 5 21"></polyline>
               </svg>
             </div>
+            <h3 class="empty-title">อัปโหลดภาพแบบแปลนหรือเปิดโปรเจกต์เดิม</h3>
+            <p class="empty-desc">
+              คลิกเพื่อเลือกไฟล์ภาพ หรือลากไฟล์ภาพ / ไฟล์ <strong>.areaproj</strong> มาวางบนพื้นที่นี้ได้เลย<br />
+              รองรับไฟล์ .jpg, .png, .webp และ .areaproj
+            </p>
+            <div class="empty-actions">
+              <span class="empty-cta">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                เลือกไฟล์ภาพจากเครื่อง
+              </span>
+              <button id="emptyLoadProjectBtn" type="button" class="empty-cta-secondary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+                เปิดโปรเจกต์ (.areaproj)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- กรอบเน้นเมื่อลากไฟล์ภาพเข้ามาวาง -->
+        <div id="dropZoneOverlay" class="dropzone-overlay hidden">
+          <div class="dropzone-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <p style="font-size:15px; font-weight:600; color:#115e59;">ปล่อยไฟล์ที่นี่เพื่อนำเข้าภาพหรือเปิดโปรเจกต์</p>
+          <p style="font-size:12px; color:#0f766e; margin-top:4px;">รองรับไฟล์ .jpg, .png, .webp และ .areaproj</p>
+        </div>
             <h3 class="empty-title">อัปโหลดภาพแบบแปลนหรือโฉนด</h3>
             <p class="empty-desc">
               คลิกที่นี่เพื่อเลือกไฟล์ภาพ หรือลากไฟล์มาวางบนพื้นที่นี้ได้เลย<br />
@@ -1690,6 +1881,7 @@
       ];
       const START_VERTEX_SNAP_RADIUS = 14;
       const LINE_HIT_THRESHOLD = 10;
+      const VERTEX_HIT_RADIUS = 12;
 
       // -------------------- อ้างอิง DOM Elements --------------------
       const toastContainer = document.getElementById('toastContainer');
@@ -1700,8 +1892,12 @@
       const confirmOkBtn = document.getElementById('confirmOkBtn');
 
       const imageUploadInput = document.getElementById('imageUploadInput');
+      const projectUploadInput = document.getElementById('projectUploadInput');
+      const autoSaveBadge = document.getElementById('autoSaveBadge');
       const uploadBtn = document.getElementById('uploadBtn');
       const uploadBtnLabel = document.getElementById('uploadBtnLabel');
+      const saveProjectBtn = document.getElementById('saveProjectBtn');
+      const loadProjectBtn = document.getElementById('loadProjectBtn');
       const fileNameDisplay = document.getElementById('fileNameDisplay');
 
       const scaleStatusBadge = document.getElementById('scaleStatusBadge');
@@ -1715,7 +1911,9 @@
 
       const modeDrawBtn = document.getElementById('modeDrawBtn');
       const modeLineBtn = document.getElementById('modeLineBtn');
+      const modeSelectEditBtn = document.getElementById('modeSelectEditBtn');
       const drawingStatusText = document.getElementById('drawingStatusText');
+      const selectSubControls = document.getElementById('selectSubControls');
       const polygonSubControls = document.getElementById('polygonSubControls');
       const lineSubControls = document.getElementById('lineSubControls');
       const newObjectBtn = document.getElementById('newObjectBtn');
@@ -1747,8 +1945,13 @@
       const canvasContainer = document.getElementById('canvasContainer');
       const canvas = document.getElementById('mainCanvas');
       const ctx = canvas.getContext('2d');
+      const recoveryBanner = document.getElementById('recoveryBanner');
+      const recoveryInfoText = document.getElementById('recoveryInfoText');
+      const recoverSessionBtn = document.getElementById('recoverSessionBtn');
+      const discardSessionBtn = document.getElementById('discardSessionBtn');
       const emptyStateOverlay = document.getElementById('emptyStateOverlay');
       const emptyUploadCard = document.getElementById('emptyUploadCard');
+      const emptyLoadProjectBtn = document.getElementById('emptyLoadProjectBtn');
       const dropZoneOverlay = document.getElementById('dropZoneOverlay');
 
       const modePanBtn = document.getElementById('modePanBtn');
@@ -1781,6 +1984,7 @@
       const state = {
         image: null,
         imageName: '',
+        imageDataUrl: null,
         mode: 'idle', // 'idle' | 'scale' | 'draw' | 'line' | 'pan'
 
         canvasCssWidth: 0,
@@ -1798,6 +2002,8 @@
         scalePoints: [],
         pixelsPerMeter: null,
         lastScaleDistanceText: '',
+        lastScaleRealValue: '',
+        lastScaleUnit: 'm',
 
         objects: [],
         nextObjectCounter: 1,
@@ -1819,8 +2025,241 @@
         mouseCanvasPos: null,
         mouseImagePos: null,
         isHoveringStartVertex: false,
+        hoveredVertex: null, // { type: 'object'|'line', id, index }
+        draggingVertex: null, // { type: 'object'|'line', id, index }
+        pendingRecoveryData: null,
+        autoSaveTimer: null,
         isObjectsPanelOpen: true
       };
+
+      // -------------------- ระบบ IndexedDB Auto-Save --------------------
+      const IDB_NAME = 'AreaCalculatorDB';
+      const IDB_STORE = 'projects';
+      const IDB_KEY = 'autosave_latest';
+
+      function openProjectDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error('IndexedDB not supported')); return; }
+          const req = window.indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = function (e) {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = function (e) { resolve(e.target.result); };
+          req.onerror = function () { reject(req.error || new Error('DB open failed')); };
+        });
+      }
+
+      function idbPutProject(data) {
+        return openProjectDB().then((db) => new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(data, IDB_KEY);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        }));
+      }
+
+      function idbGetProject() {
+        return openProjectDB().then((db) => new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+          req.onsuccess = () => { db.close(); resolve(req.result || null); };
+          req.onerror = () => { db.close(); reject(req.error); };
+        }));
+      }
+
+      function idbDeleteProject() {
+        return openProjectDB().then((db) => new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(IDB_KEY);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        }));
+      }
+
+      function buildProjectPayload() {
+        return {
+          app: 'area-calculator',
+          version: 1,
+          savedAt: new Date().toISOString(),
+          imageName: state.imageName || '',
+          imageDataUrl: state.imageDataUrl || null,
+          scale: {
+            points: state.scalePoints.map((p) => ({ x: p.x, y: p.y })),
+            realValue: state.lastScaleRealValue || scaleDistanceInput.value || '',
+            unit: state.lastScaleUnit || scaleUnitSelect.value || 'm',
+            pixelsPerMeter: state.pixelsPerMeter,
+            distanceText: state.lastScaleDistanceText || ''
+          },
+          objects: state.objects.map((o) => ({
+            id: o.id,
+            name: o.name,
+            points: o.points.map((p) => ({ x: p.x, y: p.y })),
+            closed: Boolean(o.closed),
+            color: o.color,
+            opacity: o.opacity,
+            visible: o.visible !== false
+          })),
+          lines: state.lines.map((l) => ({
+            id: l.id,
+            name: l.name,
+            points: l.points.map((p) => ({ x: p.x, y: p.y })),
+            finished: Boolean(l.finished),
+            color: l.color,
+            visible: l.visible !== false
+          })),
+          nextObjectCounter: state.nextObjectCounter,
+          nextLineCounter: state.nextLineCounter
+        };
+      }
+
+      function scheduleAutoSave() {
+        if (!state.image || !state.imageDataUrl) return;
+        if (state.autoSaveTimer) clearTimeout(state.autoSaveTimer);
+        state.autoSaveTimer = setTimeout(() => {
+          const payload = buildProjectPayload();
+          idbPutProject(payload)
+            .then(() => {
+              const now = new Date();
+              const t = String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0') + ':' +
+                String(now.getSeconds()).padStart(2, '0');
+              autoSaveBadge.textContent = 'บันทึกอัตโนมัติแล้ว ' + t;
+              autoSaveBadge.classList.remove('hidden');
+            })
+            .catch(() => {});
+        }, 700);
+      }
+
+      function restoreProjectPayload(data, sourceLabel) {
+        if (!data || data.app !== 'area-calculator' || !data.imageDataUrl) {
+          showToast('ไฟล์โปรเจกต์ไม่ถูกต้องหรือข้อมูลไม่ครบถ้วน', 'error');
+          return;
+        }
+        const img = new Image();
+        img.onerror = function () {
+          showToast('ไม่สามารถโหลดภาพพื้นหลังในโปรเจกต์นี้ได้', 'error');
+        };
+        img.onload = function () {
+          state.image = img;
+          state.imageName = data.imageName || 'แบบแปลนจากโปรเจกต์';
+          state.imageDataUrl = data.imageDataUrl;
+
+          const sc = data.scale || {};
+          state.scalePoints = Array.isArray(sc.points) ? sc.points.map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : [];
+          state.pixelsPerMeter = typeof sc.pixelsPerMeter === 'number' && sc.pixelsPerMeter > 0 ? sc.pixelsPerMeter : null;
+          state.lastScaleRealValue = sc.realValue !== undefined ? String(sc.realValue) : '';
+          state.lastScaleUnit = sc.unit === 'cm' ? 'cm' : 'm';
+          state.lastScaleDistanceText = sc.distanceText || '';
+
+          scaleDistanceInput.value = state.lastScaleRealValue;
+          scaleUnitSelect.value = state.lastScaleUnit;
+
+          state.objects = Array.isArray(data.objects) ? data.objects.map((o, idx) => ({
+            id: o.id || (Date.now() + idx),
+            name: o.name || ('Object ' + (idx + 1)),
+            points: Array.isArray(o.points) ? o.points.map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : [],
+            closed: Boolean(o.closed),
+            color: o.color || COLOR_PALETTE[idx % COLOR_PALETTE.length],
+            opacity: typeof o.opacity === 'number' ? o.opacity : 0.35,
+            visible: o.visible !== false
+          })) : [];
+
+          state.lines = Array.isArray(data.lines) ? data.lines.map((l, idx) => ({
+            id: l.id || (Date.now() + 100000 + idx),
+            name: l.name || ('Line ' + (idx + 1)),
+            points: Array.isArray(l.points) ? l.points.map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })) : [],
+            finished: Boolean(l.finished),
+            color: l.color || LINE_COLOR_PALETTE[idx % LINE_COLOR_PALETTE.length],
+            visible: l.visible !== false
+          })) : [];
+
+          state.nextObjectCounter = Math.max(Number(data.nextObjectCounter) || 1, state.objects.length + 1);
+          state.nextLineCounter = Math.max(Number(data.nextLineCounter) || 1, state.lines.length + 1);
+          state.drawingObjectId = null;
+          state.drawingLineId = null;
+          state.selectedObjectId = state.objects.length ? state.objects[0].id : null;
+          state.selectedLineId = !state.selectedObjectId && state.lines.length ? state.lines[0].id : null;
+          state.hoveredVertex = null;
+          state.draggingVertex = null;
+          state.isHoveringStartVertex = false;
+          state.mode = 'pan';
+
+          uploadBtnLabel.textContent = 'เปลี่ยนภาพแบบแปลนใหม่';
+          fileNameDisplay.textContent = state.imageName + ' (' + img.naturalWidth + ' × ' + img.naturalHeight + ' px)';
+          emptyStateOverlay.classList.add('hidden');
+          recoveryBanner.classList.add('hidden');
+          state.pendingRecoveryData = null;
+
+          requestAnimationFrame(() => {
+            resizeCanvas(true);
+            fitToView(false);
+            render();
+            updateUI();
+            scheduleAutoSave();
+          });
+          showToast(sourceLabel || 'โหลดโปรเจกต์เรียบร้อยแล้ว สามารถแก้ไขหรือขยับจุดมุมต่อได้ทันที', 'success');
+        };
+        img.src = data.imageDataUrl;
+      }
+
+      function saveProjectToFile() {
+        if (!state.image || !state.imageDataUrl) return;
+        try {
+          const payload = buildProjectPayload();
+          const jsonStr = JSON.stringify(payload);
+          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const now = new Date();
+          const pad2 = (n) => String(n).padStart(2, '0');
+          const tag = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
+          const link = document.createElement('a');
+          link.download = 'area-project-' + tag + '.areaproj';
+          link.href = url;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('บันทึกไฟล์โปรเจกต์ (.areaproj) เรียบร้อยแล้ว', 'success');
+        } catch (err) {
+          showToast('เกิดข้อผิดพลาดในการบันทึกโปรเจกต์', 'error');
+        }
+      }
+
+      function handleProjectFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onerror = () => showToast('ไม่สามารถอ่านไฟล์โปรเจกต์ได้', 'error');
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(String(e.target && e.target.result || ''));
+            restoreProjectPayload(parsed, 'เปิดโปรเจกต์ "' + file.name + '" สำเร็จ');
+          } catch (err) {
+            showToast('ไฟล์โปรเจกต์เสียหายหรือไม่ใช่รูปแบบ .areaproj', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function checkAutoSaveOnStartup() {
+        idbGetProject()
+          .then((saved) => {
+            if (!saved || !saved.imageDataUrl || state.image) return;
+            state.pendingRecoveryData = saved;
+            let timeLabel = '';
+            if (saved.savedAt) {
+              const d = new Date(saved.savedAt);
+              if (!isNaN(d.getTime())) {
+                const pad2 = (n) => String(n).padStart(2, '0');
+                timeLabel = ' (' + pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ' น.)';
+              }
+            }
+            const name = saved.imageName || 'แบบแปลนเดิม';
+            recoveryInfoText.textContent = name + timeLabel;
+            recoveryBanner.classList.remove('hidden');
+          })
+          .catch(() => {});
+      }
 
       // -------------------- ฟังก์ชันช่วยพื้นฐาน --------------------
       function showToast(message, type) {
@@ -2007,6 +2446,46 @@
         return null;
       }
 
+      function findVertexAtCanvasPoint(canvasPt) {
+        // ตรวจสอบจุดมุมของ Object หรือ Line ที่ถูกเลือกอยู่ก่อนเป็นลำดับแรก
+        const selObj = getSelectedObject();
+        if (selObj && selObj.visible && selObj.closed) {
+          for (let i = 0; i < selObj.points.length; i++) {
+            if (getDistance(canvasPt, imageToCanvasCoords(selObj.points[i])) <= VERTEX_HIT_RADIUS) {
+              return { type: 'object', id: selObj.id, index: i };
+            }
+          }
+        }
+        const selLine = getSelectedLine();
+        if (selLine && selLine.visible && selLine.finished) {
+          for (let i = 0; i < selLine.points.length; i++) {
+            if (getDistance(canvasPt, imageToCanvasCoords(selLine.points[i])) <= VERTEX_HIT_RADIUS) {
+              return { type: 'line', id: selLine.id, index: i };
+            }
+          }
+        }
+        // ตรวจสอบจุดมุมของรายการอื่นๆ ที่มองเห็นได้
+        for (let lIdx = state.lines.length - 1; lIdx >= 0; lIdx--) {
+          const line = state.lines[lIdx];
+          if (!line.visible || !line.finished || line.id === state.selectedLineId) continue;
+          for (let i = 0; i < line.points.length; i++) {
+            if (getDistance(canvasPt, imageToCanvasCoords(line.points[i])) <= VERTEX_HIT_RADIUS) {
+              return { type: 'line', id: line.id, index: i };
+            }
+          }
+        }
+        for (let oIdx = state.objects.length - 1; oIdx >= 0; oIdx--) {
+          const obj = state.objects[oIdx];
+          if (!obj.visible || !obj.closed || obj.id === state.selectedObjectId) continue;
+          for (let i = 0; i < obj.points.length; i++) {
+            if (getDistance(canvasPt, imageToCanvasCoords(obj.points[i])) <= VERTEX_HIT_RADIUS) {
+              return { type: 'object', id: obj.id, index: i };
+            }
+          }
+        }
+        return null;
+      }
+
       // -------------------- พิกัด การซูม และขนาด Canvas --------------------
       function getEffectiveScale() {
         return Math.max(1e-6, state.baseRect.displayScale * state.view.zoom);
@@ -2129,7 +2608,9 @@
 
       function updateCanvasCursor() {
         if (!state.image) { canvas.style.cursor = 'default'; return; }
+        if (state.draggingVertex) { canvas.style.cursor = 'move'; return; }
         if (state.isPanning) { canvas.style.cursor = 'grabbing'; return; }
+        if (state.mode === 'pan' && state.hoveredVertex && !state.isSpacePressed) { canvas.style.cursor = 'move'; return; }
         if (state.mode === 'pan' || state.isSpacePressed) { canvas.style.cursor = 'grab'; return; }
         if (state.mode === 'scale' || state.mode === 'line') { canvas.style.cursor = 'crosshair'; return; }
         if (state.mode === 'draw') { canvas.style.cursor = state.isHoveringStartVertex ? 'pointer' : 'crosshair'; return; }
@@ -2163,6 +2644,7 @@
         state.isHoveringStartVertex = false;
         updateUI();
         render();
+        scheduleAutoSave();
 
         const area = calculateObjectAreaSqm(activeObj);
         showToast(
@@ -2186,6 +2668,7 @@
         state.isHoveringStartVertex = false;
         updateUI();
         render();
+        scheduleAutoSave();
         showToast('ลบ ' + removed.name + ' เรียบร้อยแล้ว', 'info');
       }
 
@@ -2197,6 +2680,7 @@
         state.isHoveringStartVertex = false;
         updateUI();
         render();
+        scheduleAutoSave();
         showToast('ล้างพื้นที่ (Objects) ทั้งหมดแล้ว', 'info');
       }
 
@@ -2224,6 +2708,7 @@
         selectLine(activeLine.id);
         updateUI();
         render();
+        scheduleAutoSave();
 
         const totalM = calculateLineTotalLengthM(activeLine);
         showToast(
@@ -2247,21 +2732,7 @@
         }
         updateUI();
         render();
-        showToast('ยกเลิกเส้นที่กำลังลากแล้ว', 'info');
-        return true;
-      }
-
-      function deleteLineById(id) {
-        const idx = state.lines.findIndex((l) => l.id === id);
-        if (idx === -1) return;
-        const removed = state.lines.splice(idx, 1)[0];
-        if (state.drawingLineId === id) state.drawingLineId = null;
-        if (state.selectedLineId === id) {
-          const fb = state.lines[Math.min(idx, state.lines.length - 1)] || null;
-          state.selectedLineId = fb ? fb.id : null;
-        }
-        updateUI();
-        render();
+        scheduleAutoSave();
         showToast('ลบ ' + removed.name + ' เรียบร้อยแล้ว', 'info');
       }
 
@@ -2272,6 +2743,7 @@
         state.drawingLineId = null;
         updateUI();
         render();
+        scheduleAutoSave();
         showToast('ล้างเส้นวัดระยะทั้งหมดแล้ว', 'info');
       }
 
@@ -2310,9 +2782,12 @@
             if (!img.naturalWidth || !img.naturalHeight) return;
             state.image = img;
             state.imageName = file.name;
+            state.imageDataUrl = dataUrl;
             state.scalePoints = [];
             state.pixelsPerMeter = null;
             state.lastScaleDistanceText = '';
+            state.lastScaleRealValue = '';
+            state.lastScaleUnit = 'm';
             state.objects = [];
             state.nextObjectCounter = 1;
             state.selectedObjectId = null;
@@ -2321,6 +2796,8 @@
             state.nextLineCounter = 1;
             state.selectedLineId = null;
             state.drawingLineId = null;
+            state.hoveredVertex = null;
+            state.draggingVertex = null;
             state.isHoveringStartVertex = false;
             state.mode = 'scale';
 
@@ -2328,12 +2805,14 @@
             fileNameDisplay.textContent = file.name + ' (' + img.naturalWidth + ' × ' + img.naturalHeight + ' px)';
             scaleDistanceInput.value = '';
             emptyStateOverlay.classList.add('hidden');
+            recoveryBanner.classList.add('hidden');
 
             requestAnimationFrame(() => {
               resizeCanvas(true);
               fitToView(false);
               render();
               updateUI();
+              scheduleAutoSave();
             });
             showToast('นำเข้าภาพสำเร็จ คลิก 2 จุดเพื่อตั้งสเกล หรือซูมด้วยลูกกลิ้งเมาส์', 'success');
           };
@@ -2512,9 +2991,10 @@
           obj.name = e.target.value;
           if (state.selectedObjectId === obj.id) styleTargetName.textContent = 'กำลังปรับแต่ง: ' + (obj.name || 'Object');
           render();
+          scheduleAutoSave();
         });
         nameInput.addEventListener('blur', (e) => {
-          if (!e.target.value.trim()) { obj.name = 'Object'; e.target.value = obj.name; render(); }
+          if (!e.target.value.trim()) { obj.name = 'Object'; e.target.value = obj.name; render(); scheduleAutoSave(); }
         });
         nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
 
@@ -2526,8 +3006,7 @@
         visBtn.className = 'icon-btn';
         visBtn.title = obj.visible ? 'ซ่อน Object นี้' : 'แสดง Object นี้';
         visBtn.innerHTML = createEyeSvg(obj.visible);
-        visBtn.addEventListener('click', (e) => { e.stopPropagation(); obj.visible = !obj.visible; updateUI(); render(); });
-
+        visBtn.addEventListener('click', (e) => { e.stopPropagation(); obj.visible = !obj.visible; updateUI(); render(); scheduleAutoSave(); });
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'icon-btn danger';
@@ -2596,9 +3075,10 @@
           line.name = e.target.value;
           if (state.selectedLineId === line.id) styleTargetName.textContent = 'กำลังปรับสีเส้น: ' + (line.name || 'Line');
           render();
+          scheduleAutoSave();
         });
         nameInput.addEventListener('blur', (e) => {
-          if (!e.target.value.trim()) { line.name = 'Line'; e.target.value = line.name; render(); }
+          if (!e.target.value.trim()) { line.name = 'Line'; e.target.value = line.name; render(); scheduleAutoSave(); }
         });
         nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
 
@@ -2610,8 +3090,7 @@
         visBtn.className = 'icon-btn';
         visBtn.title = line.visible ? 'ซ่อนเส้นนี้' : 'แสดงเส้นนี้';
         visBtn.innerHTML = createEyeSvg(line.visible);
-        visBtn.addEventListener('click', (e) => { e.stopPropagation(); line.visible = !line.visible; updateUI(); render(); });
-
+        visBtn.addEventListener('click', (e) => { e.stopPropagation(); line.visible = !line.visible; updateUI(); render(); scheduleAutoSave(); });
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'icon-btn danger';
@@ -2674,11 +3153,14 @@
         modeScaleBtn.classList.toggle('active', state.mode === 'scale');
         modeDrawBtn.classList.toggle('active', state.mode === 'draw');
         modeLineBtn.classList.toggle('active-line', state.mode === 'line');
+        modeSelectEditBtn.classList.toggle('active', state.mode === 'pan');
         modePanBtn.classList.toggle('active', state.mode === 'pan');
 
         const isLineMode = state.mode === 'line';
-        polygonSubControls.classList.toggle('hidden', isLineMode);
+        const isSelectMode = state.mode === 'pan';
+        polygonSubControls.classList.toggle('hidden', isLineMode || isSelectMode);
         lineSubControls.classList.toggle('hidden', !isLineMode);
+        selectSubControls.classList.toggle('hidden', !isSelectMode);
 
         activeModeDot.className = 'mode-dot';
         if (state.mode === 'scale') {
@@ -2696,7 +3178,7 @@
             : 'วัดระยะเส้น (คลิกจุดเริ่มต้นบนภาพเพื่อเริ่ม Line ถัดไป)';
         } else if (state.mode === 'pan') {
           activeModeDot.classList.add('pan');
-          activeModeLabel.textContent = 'เลื่อนภาพ / เลือกวัตถุ (ลากเพื่อเลื่อน, คลิกเลือกพื้นที่หรือเส้น)';
+          activeModeLabel.textContent = 'เลือก / เลื่อนภาพ / แก้ไขจุดมุม (ลากจุดวงกลมขาวเพื่อขยับมุม)';
         } else {
           if (hasImage) activeModeDot.classList.add('ready');
           activeModeLabel.textContent = hasImage ? 'พร้อมใช้งาน' : 'พร้อมใช้งาน (กรุณาอัปโหลดภาพ)';
@@ -2704,6 +3186,7 @@
 
         updateCanvasCursor();
 
+        saveProjectBtn.disabled = !hasImage;
         modePanBtn.disabled = !hasImage;
         zoomOutBtn.disabled = !hasImage;
         zoomInBtn.disabled = !hasImage;
@@ -2962,12 +3445,15 @@
         if (isDrawing || isSelected) {
           canvasPts.forEach((pt, idx) => {
             const isStart = idx === 0 && isDrawing;
+            const isHot = (state.hoveredVertex && state.hoveredVertex.type === 'object' && state.hoveredVertex.id === obj.id && state.hoveredVertex.index === idx) ||
+              (state.draggingVertex && state.draggingVertex.type === 'object' && state.draggingVertex.id === obj.id && state.draggingVertex.index === idx);
+            const radius = isHot ? 8 : (isSelected && state.mode === 'pan' ? 6 : (isStart ? 5.5 : 4.2));
             ctx.beginPath();
-            ctx.arc(pt.x, pt.y, isStart ? 5.5 : 4.2, 0, Math.PI * 2);
-            ctx.fillStyle = isStart ? obj.color : '#ffffff';
+            ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = isHot ? obj.color : (isStart ? obj.color : '#ffffff');
             ctx.fill();
-            ctx.strokeStyle = isStart ? '#ffffff' : obj.color;
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = isHot ? '#ffffff' : (isStart ? '#ffffff' : obj.color);
+            ctx.lineWidth = isHot ? 2.5 : 2;
             ctx.stroke();
           });
         }
@@ -3037,12 +3523,15 @@
 
         canvasPts.forEach((pt, idx) => {
           const isEnd = idx === 0 || idx === canvasPts.length - 1;
+          const isHot = (state.hoveredVertex && state.hoveredVertex.type === 'line' && state.hoveredVertex.id === line.id && state.hoveredVertex.index === idx) ||
+            (state.draggingVertex && state.draggingVertex.type === 'line' && state.draggingVertex.id === line.id && state.draggingVertex.index === idx);
+          const radius = isHot ? 8 : (isSelected && state.mode === 'pan' ? 6 : (isEnd ? 5 : 4));
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, isEnd ? 5 : 4, 0, Math.PI * 2);
-          ctx.fillStyle = isEnd ? line.color : '#ffffff';
+          ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = isHot ? line.color : (isSelected && state.mode === 'pan' ? '#ffffff' : (isEnd ? line.color : '#ffffff'));
           ctx.fill();
-          ctx.strokeStyle = isEnd ? '#ffffff' : line.color;
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = isHot ? '#ffffff' : (isSelected && state.mode === 'pan' ? line.color : (isEnd ? '#ffffff' : line.color));
+          ctx.lineWidth = isHot ? 2.5 : 2;
           ctx.stroke();
         });
 
@@ -3375,6 +3864,7 @@
         }
         syncStyleControls();
         render();
+        scheduleAutoSave();
       }
 
       function applyOpacityChange(percent) {
@@ -3384,6 +3874,7 @@
         else state.defaultOpacity = val;
         fillOpacityValue.textContent = Math.round(val * 100) + '%';
         render();
+        scheduleAutoSave();
       }
 
       // -------------------- Event Listeners --------------------
@@ -3392,12 +3883,48 @@
         imageUploadInput.click();
       }
 
+      function openProjectPicker() {
+        projectUploadInput.value = '';
+        projectUploadInput.click();
+      }
+
       uploadBtn.addEventListener('click', openFilePicker);
-      emptyUploadCard.addEventListener('click', openFilePicker);
+      emptyUploadCard.addEventListener('click', (e) => {
+        if (e.target.closest('#emptyLoadProjectBtn')) return;
+        openFilePicker();
+      });
+      emptyUploadCard.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFilePicker(); }
+      });
+      emptyLoadProjectBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openProjectPicker();
+      });
+      saveProjectBtn.addEventListener('click', saveProjectToFile);
+      loadProjectBtn.addEventListener('click', openProjectPicker);
+
+      recoverSessionBtn.addEventListener('click', () => {
+        if (state.pendingRecoveryData) {
+          restoreProjectPayload(state.pendingRecoveryData, 'กู้คืนงานล่าสุดเรียบร้อยแล้ว');
+        }
+      });
+      discardSessionBtn.addEventListener('click', () => {
+        state.pendingRecoveryData = null;
+        recoveryBanner.classList.add('hidden');
+        idbDeleteProject().catch(() => {});
+        showToast('ล้างข้อมูลงานเก่าเรียบร้อยแล้ว พร้อมเริ่มงานใหม่', 'info');
+      });
+
       imageUploadInput.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (file) handleImageFile(file);
         imageUploadInput.value = '';
+      });
+
+      projectUploadInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleProjectFile(file);
+        projectUploadInput.value = '';
       });
 
       workspaceArea.addEventListener('dragenter', (e) => { e.preventDefault(); state.dragDepth++; dropZoneOverlay.classList.remove('hidden'); });
@@ -3407,101 +3934,10 @@
         e.preventDefault();
         state.dragDepth = 0;
         dropZoneOverlay.classList.add('hidden');
-        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) handleImageFile(e.dataTransfer.files[0]);
-      });
-
-      modeScaleBtn.addEventListener('click', () => {
-        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อนตั้งสเกล', 'warning'); return; }
-        state.mode = 'scale';
-        state.isHoveringStartVertex = false;
-        updateUI();
-        render();
-      });
-
-      confirmScaleBtn.addEventListener('click', () => {
-        if (state.scalePoints.length !== 2) return;
-        const rawVal = parseFloat(scaleDistanceInput.value);
-        if (isNaN(rawVal) || rawVal <= 0) { showToast('กรุณากรอกระยะจริงที่มากกว่า 0', 'warning'); scaleDistanceInput.focus(); return; }
-        const pxDist = getDistance(state.scalePoints[0], state.scalePoints[1]);
-        if (pxDist < 1) { showToast('จุดอ้างอิงอยู่ใกล้กันเกินไป', 'error'); return; }
-
-        const unit = scaleUnitSelect.value;
-        const meters = unit === 'cm' ? rawVal / 100 : rawVal;
-        state.pixelsPerMeter = pxDist / meters;
-        state.lastScaleDistanceText = rawVal + ' ' + (unit === 'cm' ? 'ซม.' : 'ม.');
-        if (state.objects.length === 0 && state.lines.length === 0) state.mode = 'draw';
-        updateUI();
-        render();
-        showToast('บันทึกสเกลเรียบร้อยแล้ว พื้นที่และระยะทั้งหมดอัปเดตอัตโนมัติ', 'success');
-      });
-
-      scaleDistanceInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !confirmScaleBtn.disabled) confirmScaleBtn.click();
-      });
-
-      clearScaleBtn.addEventListener('click', () => {
-        state.scalePoints = [];
-        state.pixelsPerMeter = null;
-        state.lastScaleDistanceText = '';
-        scaleDistanceInput.value = '';
-        updateUI();
-        render();
-        showToast('ล้างสเกลที่ตั้งไว้แล้ว พื้นที่และเส้นที่วาดไว้ยังคงอยู่', 'info');
-      });
-
-      modeDrawBtn.addEventListener('click', () => {
-        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อน', 'warning'); return; }
-        state.mode = 'draw';
-        updateUI();
-        render();
-      });
-
-      modeLineBtn.addEventListener('click', () => {
-        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อน', 'warning'); return; }
-        state.mode = 'line';
-        state.isHoveringStartVertex = false;
-        updateUI();
-        render();
-      });
-
-      newObjectBtn.addEventListener('click', () => {
-        if (!state.image) return;
-        const active = getActiveDrawingObject();
-        if (active) {
-          if (active.points.length >= 3) closeCurrentDrawingObject();
-          else if (active.points.length === 0) { state.mode = 'draw'; updateUI(); return; }
-          else { showToast('กรุณาวางอย่างน้อย 3 จุดก่อนเริ่มชิ้นใหม่', 'warning'); return; }
-        }
-        createNewObject();
-        state.mode = 'draw';
-        updateUI();
-        render();
-      });
-
-      closePolygonBtn.addEventListener('click', () => closeCurrentDrawingObject());
-
-      undoPointBtn.addEventListener('click', () => {
-        const active = getActiveDrawingObject();
-        if (active && active.points.length > 0) {
-          active.points.pop();
-          if (active.points.length === 0) {
-            const idx = state.objects.findIndex((o) => o.id === active.id);
-            if (idx !== -1) state.objects.splice(idx, 1);
-            state.drawingObjectId = null;
-            if (state.selectedObjectId === active.id) state.selectedObjectId = state.objects.length ? state.objects[state.objects.length - 1].id : null;
-          }
-          state.isHoveringStartVertex = false;
-          updateUI();
-          render();
-          return;
-        }
-        const sel = getSelectedObject();
-        if (sel && sel.closed && sel.points.length > 0) {
-          sel.closed = false;
-          state.drawingObjectId = sel.id;
-          state.mode = 'draw';
-          updateUI();
-          render();
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          const dropped = e.dataTransfer.files[0];
+          if (/\.(areaproj|json)$/i.test(dropped.name || '')) handleProjectFile(dropped);
+          else handleImageFile(dropped);
         }
       });
 
@@ -3527,55 +3963,55 @@
       });
 
       function undoLastLinePoint() {
-        const active = getActiveDrawingLine();
-        if (active && active.points.length > 0) {
-          active.points.pop();
-          if (active.points.length === 0) {
-            const idx = state.lines.findIndex((l) => l.id === active.id);
-            if (idx !== -1) state.lines.splice(idx, 1);
-            state.drawingLineId = null;
-            if (state.selectedLineId === active.id) state.selectedLineId = state.lines.length ? state.lines[state.lines.length - 1].id : null;
-          }
-          updateUI();
-          render();
-          return;
-        }
-        const sel = getSelectedLine();
-        if (sel && sel.finished && sel.points.length > 0) {
-          sel.finished = false;
-          state.drawingLineId = sel.id;
-          state.mode = 'line';
-          updateUI();
-          render();
-        }
-      }
-
-      undoLinePointBtn.addEventListener('click', undoLastLinePoint);
-
-      clearAllLinesBtn.addEventListener('click', () => {
-        if (!state.lines.length) return;
-        openConfirmModal('ยืนยันการล้างเส้นวัดระยะทั้งหมด', 'ต้องการลบ Line ทั้งหมดใช่หรือไม่? พื้นที่และสเกลจะยังคงอยู่', clearAllLines);
+        const unit = scaleUnitSelect.value;
+        const meters = unit === 'cm' ? rawVal / 100 : rawVal;
+        state.pixelsPerMeter = pxDist / meters;
+        state.lastScaleRealValue = String(rawVal);
+        state.lastScaleUnit = unit;
+        state.lastScaleDistanceText = rawVal + ' ' + (unit === 'cm' ? 'ซม.' : 'ม.');
+        if (state.objects.length === 0 && state.lines.length === 0) state.mode = 'draw';
+        updateUI();
+        render();
+        scheduleAutoSave();
+        showToast('บันทึกสเกลเรียบร้อยแล้ว พื้นที่และระยะทั้งหมดอัปเดตอัตโนมัติ', 'success');
       });
 
-      confirmCancelBtn.addEventListener('click', () => { state.pendingConfirmAction = null; confirmModal.classList.add('hidden'); });
-      confirmOkBtn.addEventListener('click', () => {
-        const fn = state.pendingConfirmAction;
-        state.pendingConfirmAction = null;
-        confirmModal.classList.add('hidden');
-        if (typeof fn === 'function') fn();
+      scaleDistanceInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !confirmScaleBtn.disabled) confirmScaleBtn.click();
       });
-      confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) { state.pendingConfirmAction = null; confirmModal.classList.add('hidden'); } });
 
-      tabAllBtn.addEventListener('click', () => { state.activeRightTab = 'all'; renderObjectsListPanel(); });
-      tabObjectsBtn.addEventListener('click', () => { state.activeRightTab = 'objects'; renderObjectsListPanel(); });
-      tabLinesBtn.addEventListener('click', () => { state.activeRightTab = 'lines'; renderObjectsListPanel(); });
+      clearScaleBtn.addEventListener('click', () => {
+        state.scalePoints = [];
+        state.pixelsPerMeter = null;
+        state.lastScaleDistanceText = '';
+        state.lastScaleRealValue = '';
+        scaleDistanceInput.value = '';
+        updateUI();
+        render();
+        scheduleAutoSave();
+        showToast('ล้างสเกลที่ตั้งไว้แล้ว พื้นที่และเส้นที่วาดไว้ยังคงอยู่', 'info');
+      });
 
-      fillColorInput.addEventListener('input', (e) => applyColorChange(e.target.value));
-      fillOpacityInput.addEventListener('input', (e) => applyOpacityChange(parseInt(e.target.value, 10)));
+      modeDrawBtn.addEventListener('click', () => {
+        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อน', 'warning'); return; }
+        state.mode = 'draw';
+        state.hoveredVertex = null;
+        updateUI();
+        render();
+      });
 
-      modePanBtn.addEventListener('click', () => {
-        if (!state.image) return;
-        state.mode = state.mode === 'pan' ? 'idle' : 'pan';
+      modeLineBtn.addEventListener('click', () => {
+        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อน', 'warning'); return; }
+        state.mode = 'line';
+        state.isHoveringStartVertex = false;
+        state.hoveredVertex = null;
+        updateUI();
+        render();
+      });
+
+      modeSelectEditBtn.addEventListener('click', () => {
+        if (!state.image) { showToast('กรุณาอัปโหลดภาพแบบแปลนก่อน', 'warning'); return; }
+        state.mode = 'pan';
         state.isHoveringStartVertex = false;
         updateUI();
         render();
@@ -3692,8 +4128,25 @@
 
       canvas.addEventListener('mousedown', (e) => {
         if (!state.image) return;
-        if (e.button === 1 || e.button === 2 || state.mode === 'pan' || state.isSpacePressed) {
+        if (e.button === 1 || e.button === 2 || state.isSpacePressed) {
           e.preventDefault();
+          startPanning(e.clientX, e.clientY);
+          return;
+        }
+        if (e.button === 0 && state.mode === 'pan') {
+          e.preventDefault();
+          const canvasPt = getCanvasPointFromEvent(e.clientX, e.clientY);
+          const hitVertex = findVertexAtCanvasPoint(canvasPt);
+          if (hitVertex) {
+            state.draggingVertex = hitVertex;
+            if (hitVertex.type === 'object') selectObject(hitVertex.id);
+            else selectLine(hitVertex.id);
+            syncStyleControls();
+            updateObjectCardSelections();
+            updateCanvasCursor();
+            render();
+            return;
+          }
           startPanning(e.clientX, e.clientY);
           return;
         }
@@ -3701,6 +4154,30 @@
       });
 
       window.addEventListener('mousemove', (e) => {
+        if (state.draggingVertex && state.image) {
+          const canvasPt = getCanvasPointFromEvent(e.clientX, e.clientY);
+          const imgPt = canvasToImageCoords(canvasPt);
+          const clampedPt = {
+            x: Math.max(0, Math.min(state.image.naturalWidth, imgPt.x)),
+            y: Math.max(0, Math.min(state.image.naturalHeight, imgPt.y))
+          };
+          if (state.draggingVertex.type === 'object') {
+            const obj = getObjectById(state.draggingVertex.id);
+            if (obj && obj.points[state.draggingVertex.index]) {
+              obj.points[state.draggingVertex.index] = clampedPt;
+            }
+          } else {
+            const line = getLineById(state.draggingVertex.id);
+            if (line && line.points[state.draggingVertex.index]) {
+              line.points[state.draggingVertex.index] = clampedPt;
+            }
+          }
+          canvasCoordsInfo.textContent = 'X: ' + Math.round(clampedPt.x) + ' px, Y: ' + Math.round(clampedPt.y) + ' px';
+          renderObjectsListPanel();
+          render();
+          return;
+        }
+
         if (state.isPanning) { movePanning(e.clientX, e.clientY); return; }
         if (!state.image) return;
         const canvasPt = getCanvasPointFromEvent(e.clientX, e.clientY);
@@ -3709,6 +4186,12 @@
         canvasCoordsInfo.textContent = isPointInsideImage(canvasPt)
           ? 'X: ' + Math.round(state.mouseImagePos.x) + ' px, Y: ' + Math.round(state.mouseImagePos.y) + ' px'
           : '-';
+
+        if (state.mode === 'pan' && !state.isSpacePressed) {
+          state.hoveredVertex = findVertexAtCanvasPoint(canvasPt);
+        } else {
+          state.hoveredVertex = null;
+        }
 
         let hoveringStart = false;
         const activeObj = getActiveDrawingObject();
@@ -3721,6 +4204,14 @@
       });
 
       window.addEventListener('mouseup', (e) => {
+        if (state.draggingVertex) {
+          state.draggingVertex = null;
+          updateCanvasCursor();
+          updateUI();
+          render();
+          scheduleAutoSave();
+          return;
+        }
         if (state.isPanning) stopPanning(e.clientX, e.clientY, state.mode === 'pan');
       });
 
@@ -3825,6 +4316,7 @@
       requestAnimationFrame(() => {
         resizeCanvas(true);
         updateUI();
+        checkAutoSaveOnStartup();
       });
     })();
   </script>
